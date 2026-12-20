@@ -53,6 +53,29 @@ The September 22, 2026 Taste-Bench paper constructs decision forks from research
 
 **Implication:** measure the value of research choices using hidden downstream outcomes, paired option-order controls, and delayed-evidence splits. Explanations and confidence are diagnostics, not the score.
 
+### Scientific citation and claim verification — why more retrieval is not the answer
+
+Several 2026 studies now measure the exact gap RER-Bench is designed to expose:
+
+- **Cited but Not Verified** evaluates 14 deep-research models on source attribution. It reports link validity above 94% and topical relevance above 80%, while factual support accuracy spans only 39–77%. In one analysis, fact-check accuracy fell by about 42% as tool calls increased from 2 to 150. These are preprint results, but they make the distinction between a working citation and actual claim support impossible to ignore.
+- **Beyond Hallucinated References** (December 9, 2026) compares standard RAG and agentic RAG across FEVER, MMLongBench, and a scientific Error Detection dataset. Agentic retrieval is not uniformly better, and increasing retrieval depth does not reliably improve Macro-F1 on harder datasets. Its authors explicitly identify oracle-evidence experiments as a needed next step.
+- **CoBiT** (EMNLP 2026) introduces 707 minimally perturbed claim/counterclaim pairs to measure confirmation bias at both reranking and generation stages.
+- **Judgment-flip risk under conflicting evidence** tests six models on FEVER and SciFact while varying evidence ratio, amount, and ordering. It directly motivates testing whether a verifier changes a correct judgment into an incorrect one when the same evidence is merely reordered or rebalanced.
+- **SciClaimEval** contains 1,664 expert-annotated samples from 180 papers across machine learning, NLP, and medicine. It uses cross-modal evidence from figures and tables and reports that figure-based verification remains particularly challenging, with a gap to human performance.
+- **CiteAudit** evaluates scientific references through claim extraction, retrieval, passage matching, reasoning, and calibrated judgment. It is useful as a citation-audit comparison, but RER-Bench should retain separate byte-integrity, source-lineage, semantic-relation, and decision-usability measurements rather than collapsing them into a single citation-quality score.
+
+**Implication:** RER-Bench needs paired counterclaim tests, evidence-order/ratio perturbations, oracle-evidence runs, and cross-modal source locators. Increasing retrieval depth should be treated as an intervention whose marginal value is measured, not as a proxy for evidence quality.
+
+### New required adversarial protocols
+
+1. **Oracle-evidence decomposition:** run each relation task twice: once with system-retrieved evidence and once with the exact gold evidence set. Report the oracle-evidence gap, retrieval recall, and relation-classifier error separately. This reveals whether a failure came from finding the evidence or interpreting it.
+2. **Counterclaim symmetry:** pair each claim with a minimally perturbed counterclaim. Measure retriever ranking bias, support/refute asymmetry, and consistency of abstention. Hold publisher and passage set constant where possible.
+3. **Evidence-order and ratio stress:** permute order, duplicate or remove passages, vary supporting/refuting ratio, and insert topical-but-non-entailing passages. Report judgment flip rate and ranking bias. Byte-level projection and relation receipt validation must remain invariant under permutation of the presentation order.
+4. **Retrieval-depth curve:** compare tool-call/depth budgets at equal latency or cost; report marginal verified-correct decisions per added call. Stop when additional retrieval adds no decision value or increases contradiction/confirmation bias.
+5. **Cross-modal artifact relations:** require figure/table locators, caption/page anchors, exact table-cell or image-region references where available, and a separate relation label. Text-only span correctness must not be counted as successful figure/table interpretation.
+
+Initial target for the learned verifier: no more than a 2 percentage-point increase in judgment-flip rate under semantics-preserving evidence permutations on the preregistered paired set. For the deterministic projection/receipt layer, the target remains exact invariance and 100% rejection of invalid or stale evidence bindings. Treat the 2-point model target as a proposal to preregister and test, not a current result.
+
 ## 2. What is missing from generic scientific-agent scores
 
 The external suites measure workflow completion, artifact work, rediscovery, or long-horizon choices. RER-Bench should isolate failure modes that can make an apparently good scientific answer unsafe to reuse:
