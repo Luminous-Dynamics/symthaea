@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-005-sampling-design-panel-v1.schema.json",
+  "title": "MEL-HEAR-005 Sampling Design Panel v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "study_id", "sampling_frame_sha256", "records"],
+  "properties": {
+    "schema": {
+      "const": "mel-hear-005-sampling-design-panel-v1"
+    },
+    "study_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sampling_frame_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Integrity locator only; not a signature or authentication receipt."
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "source_work_id",
+          "performer_ids",
+          "session_id",
+          "ensemble_id"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_work_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "performer_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "One or more purpose-limited pseudonymous performer locators. Multiple members trigger descriptive-only classification pending an ensemble estimand."
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ensemble_id": {
+            "type": ["string", "null"],
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
