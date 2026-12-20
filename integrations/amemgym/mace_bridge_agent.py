@@ -1,0 +1,302 @@
+# Copyright (C) 2026 Luminous Dynamics
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""AMemGym BaseAgent compatibility shim for a local MACE Rust JSONL sidecar.
+
+This is an integration boundary only. Memory policy and state remain in the
+Rust sidecar; this Python adapter does not implement a second memory backend.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import shlex
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+try:  # AMemGym is an external, pinned evaluation dependency.
+    from amemgym.assistants.base import BaseAgent
+except ImportError:  # Permit adapter unit tests without installing AMemGym.
+    class BaseAgent:  # type: ignore[no-redef]
+        pass
+
+
+PROTOCOL_VERSION = "mace_amemgym_jsonl_v1"
+DEFAULT_TIMEOUT_SECONDS = 60.0
+DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024
+
+
+class MaceBridgeError(RuntimeError):
+    """Raised when the local Rust sidecar fails the versioned bridge contract."""
+
+
+class MaceAmemGymBridgeAgent(BaseAgent):
+    """Expose MACE through the six methods required by AMemGym BaseAgent.
+
+    Required config:
+      bridge_command: array of executable + arguments, or
+      MACE_AMEMGYM_BRIDGE_COMMAND: shell-like command string parsed with shlex.
+
+    No shell is used. API credentials are never copied into the JSONL protocol;
+    the sidecar obtains credentials from its own process environment.
+    """
+
+    def __init__(
+        self,
+        agent_config: Mapping[str, Any],
+        output_dir: str | os.PathLike[str] | None = None,
+        *,
+        command: Sequence[str] | None = None,
+        timeout_seconds: float | None = None,
+        max_message_bytes: int = DEFAULT_MAX_MESSAGE_BYTES,
+    ) -> None:
+        self._agent_config = dict(agent_config)
+        self._output_dir = Path(output_dir).resolve() if output_dir is not None else None
+        configured_command = command or self._agent_config.get("bridge_command")
+        if configured_command is None:
+            env_command = os.environ.get("MACE_AMEMGYM_BRIDGE_COMMAND", "")
+            configured_command = shlex.split(env_command) if env_command else None
+        if not isinstance(configured_command, (list, tuple)) or not configured_command:
+            raise MaceBridgeError(
+                "Set bridge_command to a non-empty argument array or "
+                "MACE_AMEMGYM_BRIDGE_COMMAND to an executable command."
+            )
+        self._command = [str(part) for part in configured_command]
+        if any(not part for part in self._command):
+            raise MaceBridgeError("bridge_command contains an empty argument.")
+        self._timeout = float(
+            timeout_seconds
+            if timeout_seconds is not None
+            else self._agent_config.get("bridge_timeout_seconds", DEFAULT_TIMEOUT_SECONDS)
+        )
+        if self._timeout <= 0:
+            raise MaceBridgeError("bridge_timeout_seconds must be positive.")
+        if max_message_bytes < 1024:
+            raise MaceBridgeError("max_message_bytes must be at least 1024.")
+        self._max_message_bytes = max_message_bytes
+        self._lock = threading.Lock()
+        self._responses: queue.Queue[bytes | None] = queue.Queue()
+        self._request_number = 0
+        self._closed = False
+
+        try:
+            self._process = subprocess.Popen(
+                self._command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                bufsize=0,
+                shell=False,
+            )
+        except OSError as exc:
+            raise MaceBridgeError(f"Could not start MACE sidecar: {exc}") from exc
+
+        self._reader = threading.Thread(
+            target=self._read_responses,
+            name="mace-amemgym-jsonl-reader",
+            daemon=True,
+        )
+        self._reader.start()
+
+        # Deliberately send only an allow-listed, non-secret configuration subset.
+        llm_config = self._agent_config.get("llm_config", {})
+        memory_config = self._agent_config.get("agent_config", {})
+        initialization = {
+            "agent_name": self._agent_config.get("name", "mace"),
+            "memory_policy_sha256": self._agent_config.get("memory_policy_sha256"),
+            "model": {
+                key: llm_config[key]
+                for key in ("llm_model", "temperature", "max_tokens", "source")
+                if isinstance(llm_config, Mapping) and key in llm_config
+            },
+            "memory": {
+                key: memory_config[key]
+                for key in ("memory_mode", "retrieval_budget", "write_policy")
+                if isinstance(memory_config, Mapping) and key in memory_config
+            },
+        }
+        try:
+            result = self._request("initialize", initialization)
+            if result.get("ready") is not True:
+                raise MaceBridgeError("Sidecar initialize response must include ready=true.")
+        except Exception:
+            self.close()
+            raise
+
+    def _read_responses(self) -> None:
+        assert self._process.stdout is not None
+        try:
+            while True:
+                line = self._process.stdout.readline()
+                if not line:
+                    break
+                if len(line) > self._max_message_bytes:
+                    self._responses.put(b"__MACE_BRIDGE_OVERSIZE__")
+                    break
+                self._responses.put(line)
+        finally:
+            self._responses.put(None)
+
+    def _request(self, operation: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            if self._closed or self._process.poll() is not None:
+                raise MaceBridgeError("MACE sidecar is not running.")
+            self._request_number += 1
+            request_id = str(self._request_number)
+            request = {
+                "protocol_version": PROTOCOL_VERSION,
+                "request_id": request_id,
+                "operation": operation,
+                "payload": dict(payload),
+            }
+            try:
+                encoded = (
+                    json.dumps(request, ensure_ascii=False, separators=(",", ":")) + "\n"
+                ).encode("utf-8")
+            except (TypeError, ValueError) as exc:
+                raise MaceBridgeError(f"Request is not JSON serializable: {exc}") from exc
+            if len(encoded) > self._max_message_bytes:
+                raise MaceBridgeError("Request exceeds max_message_bytes.")
+            assert self._process.stdin is not None
+            try:
+                self._process.stdin.write(encoded)
+                self._process.stdin.flush()
+            except (BrokenPipeError, OSError) as exc:
+                raise MaceBridgeError(f"Could not write to MACE sidecar: {exc}") from exc
+
+            try:
+                line = self._responses.get(timeout=self._timeout)
+            except queue.Empty as exc:
+                self._terminate()
+                raise MaceBridgeError(
+                    f"MACE sidecar timed out during operation {operation!r}."
+                ) from exc
+            if line is None:
+                raise MaceBridgeError("MACE sidecar closed stdout before replying.")
+            if line == b"__MACE_BRIDGE_OVERSIZE__":
+                self._terminate()
+                raise MaceBridgeError("Sidecar response exceeded max_message_bytes.")
+            try:
+                response = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise MaceBridgeError(f"Sidecar emitted invalid JSONL: {exc}") from exc
+            if not isinstance(response, dict):
+                raise MaceBridgeError("Sidecar response must be a JSON object.")
+            if response.get("protocol_version") != PROTOCOL_VERSION:
+                raise MaceBridgeError("Sidecar protocol_version mismatch.")
+            if response.get("request_id") != request_id:
+                raise MaceBridgeError("Sidecar response request_id mismatch.")
+            if response.get("ok") is not True:
+                error = response.get("error", {})
+                code = error.get("code", "sidecar_error") if isinstance(error, dict) else "sidecar_error"
+                message = error.get("message", "unknown sidecar error") if isinstance(error, dict) else str(error)
+                raise MaceBridgeError(f"{operation} failed [{code}]: {message}")
+            result = response.get("result")
+            if not isinstance(result, dict):
+                raise MaceBridgeError("Successful sidecar response must contain object result.")
+            return result
+
+    @staticmethod
+    def _validate_messages(messages: list[dict[str, Any]]) -> None:
+        if not isinstance(messages, list):
+            raise TypeError("msgs must be a list.")
+        for index, message in enumerate(messages):
+            if not isinstance(message, dict):
+                raise TypeError(f"msgs[{index}] must be a dict.")
+            if not isinstance(message.get("role"), str) or not isinstance(
+                message.get("content"), str
+            ):
+                raise TypeError(f"msgs[{index}] must contain string role and content.")
+
+    def reset(self) -> None:
+        """Reset episode-local state while preserving persistent long-term memory."""
+        result = self._request(
+            "reset",
+            {"scope": "episode_only", "preserve_long_term_memory": True},
+        )
+        if result.get("status") != "ok":
+            raise MaceBridgeError("reset must return status='ok'.")
+
+    def act(self, obs: str) -> str:
+        if not isinstance(obs, str):
+            raise TypeError("obs must be a string.")
+        result = self._request("act", {"observation": obs, "mutation_allowed": True})
+        output = result.get("output")
+        if not isinstance(output, str):
+            raise MaceBridgeError("act result.output must be a string.")
+        return output
+
+    def add_msgs(self, msgs: list) -> None:
+        self._validate_messages(msgs)
+        result = self._request("add_msgs", {"messages": msgs, "mutation_allowed": True})
+        if result.get("ingested_count") != len(msgs):
+            raise MaceBridgeError("add_msgs ingested_count does not match message count.")
+
+    def load_state(self, local_dir: str) -> None:
+        state_dir = Path(local_dir).resolve()
+        result = self._request("load_state", {"local_dir": str(state_dir)})
+        if result.get("status") != "ok":
+            raise MaceBridgeError("load_state must return status='ok'.")
+
+    def save_state(self, local_dir: str) -> None:
+        state_dir = Path(local_dir).resolve()
+        state_dir.mkdir(parents=True, exist_ok=True)
+        result = self._request("save_state", {"local_dir": str(state_dir)})
+        digest = result.get("state_sha256")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise MaceBridgeError("save_state must return a 64-character state_sha256.")
+
+    def answer_question(self, question: str) -> tuple[str, dict[str, Any]]:
+        if not isinstance(question, str):
+            raise TypeError("question must be a string.")
+        result = self._request(
+            "answer_question",
+            {"question": question, "mutation_allowed": False},
+        )
+        output = result.get("output")
+        usage = result.get("usage_statistics", {})
+        if not isinstance(output, str) or not isinstance(usage, dict):
+            raise MaceBridgeError(
+                "answer_question must return string output and object usage_statistics."
+            )
+        return output, usage
+
+    def close(self) -> None:
+        if getattr(self, "_closed", True):
+            return
+        if self._process.poll() is None:
+            try:
+                self._request("shutdown", {})
+            except Exception:
+                pass
+        self._closed = True
+        self._terminate()
+
+    def _terminate(self) -> None:
+        process = getattr(self, "_process", None)
+        if process is None or process.poll() is not None:
+            return
+        try:
+            if process.stdin is not None:
+                process.stdin.close()
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                process.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=1.0)
+
+    def __enter__(self) -> "MaceAmemGymBridgeAgent":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        self.close()
