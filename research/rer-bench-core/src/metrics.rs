@@ -82,6 +82,13 @@ fn saturating_count_sum(counts: impl Iterator<Item = u64>) -> u64 {
     counts.fold(0, u64::saturating_add)
 }
 
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 impl RelationConfusionMatrix {
     /// Validate counters after deserializing an externally supplied scorecard.
     pub fn validate(&self) -> Result<(), MetricError> {
@@ -380,6 +387,10 @@ pub struct CostEfficiencyComparison {
     pub baseline_task_ids: BTreeSet<String>,
     /// Must equal baseline_task_ids; equal counts alone do not prove pairing.
     pub candidate_task_ids: BTreeSet<String>,
+    /// SHA-256 of the complete frozen resource-budget profile for each system.
+    /// These must match for a paired efficiency claim to be valid.
+    pub baseline_budget_profile_sha256: String,
+    pub candidate_budget_profile_sha256: String,
     /// Exact task IDs the baseline independently passed.
     pub baseline_verified_correct_task_ids: BTreeSet<String>,
     /// Exact task IDs the candidate independently passed.
@@ -396,6 +407,9 @@ impl CostEfficiencyComparison {
             || self.baseline_task_ids.len() as u64 != self.matched_task_count
             || self.candidate_task_ids.len() as u64 != self.matched_task_count
             || self.baseline_task_ids != self.candidate_task_ids
+            || self.baseline_budget_profile_sha256 != self.candidate_budget_profile_sha256
+            || !is_sha256_hex(&self.baseline_budget_profile_sha256)
+            || !is_sha256_hex(&self.candidate_budget_profile_sha256)
             || self.baseline_task_ids.iter().any(|id| id.trim().is_empty())
             || self
                 .candidate_task_ids
@@ -859,6 +873,8 @@ mod tests {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
             candidate_task_ids: task_ids,
+            baseline_budget_profile_sha256: "b".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
             baseline_verified_correct_task_ids: (0..50)
                 .map(|index| format!("task-{index:03}"))
                 .collect(),
@@ -890,6 +906,8 @@ mod tests {
             matched_task_count: 2,
             baseline_task_ids,
             candidate_task_ids,
+            baseline_budget_profile_sha256: "b".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
             baseline_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-b".into()]),
             candidate_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-c".into()]),
             baseline_total_cost_microusd: 100,
@@ -911,6 +929,8 @@ mod tests {
             matched_task_count: 3,
             baseline_task_ids: task_ids.clone(),
             candidate_task_ids: task_ids,
+            baseline_budget_profile_sha256: "b".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
             baseline_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-b".into()]),
             candidate_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-c".into()]),
             baseline_total_cost_microusd: 300,
@@ -931,6 +951,8 @@ mod tests {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
             candidate_task_ids: task_ids,
+            baseline_budget_profile_sha256: "b".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
             baseline_verified_correct_task_ids: (0..50)
                 .map(|index| format!("task-{index:03}"))
                 .collect(),
@@ -944,6 +966,29 @@ mod tests {
         };
         assert!(comparison.savings_fraction().unwrap() > 0.25);
         assert!(!comparison.candidate_quality_noninferior());
+        assert!(!comparison.qualifies_for_25pct_saving());
+    }
+
+    #[test]
+    fn cost_efficiency_rejects_different_resource_budgets() {
+        let task_ids = BTreeSet::from(["task-a".into(), "task-b".into()]);
+        let comparison = CostEfficiencyComparison {
+            matched_task_count: 2,
+            baseline_task_ids: task_ids.clone(),
+            candidate_task_ids: task_ids,
+            baseline_budget_profile_sha256: "a".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
+            baseline_verified_correct_task_ids: BTreeSet::from(["task-a".into()]),
+            candidate_verified_correct_task_ids: BTreeSet::from(["task-a".into()]),
+            baseline_total_cost_microusd: 100,
+            candidate_total_cost_microusd: 50,
+            baseline_verified_correct: 1,
+            candidate_verified_correct: 1,
+        };
+        assert_eq!(
+            comparison.validate(),
+            Err(MetricError::InvalidCostComparison)
+        );
         assert!(!comparison.qualifies_for_25pct_saving());
     }
 
