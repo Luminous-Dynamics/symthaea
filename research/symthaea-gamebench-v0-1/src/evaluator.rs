@@ -8,8 +8,9 @@ use std::fmt::Display;
 use std::time::Instant;
 
 use crate::{
-    Action, CandidateFeedback, CandidateInput, FeatureForecast, Game, GridSpec, InteractiveCandidate, Observation,
-    ObservationMode, State, TerminalStatus, Trace, validate_decision,
+    Action, CandidateFeedback, CandidateInput, FeatureForecast, Game, GridSpec,
+    InteractiveCandidate, Observation, ObservationMode, State, TerminalStatus, Trace,
+    validate_decision,
 };
 
 const F1_ACTIONS: [Action; 4] = [Action::North, Action::East, Action::South, Action::West];
@@ -44,18 +45,15 @@ pub struct F1EpisodeReport {
     pub candidate_error: Option<String>,
 }
 
-pub fn evaluate_f1<C>(
-    spec: GridSpec,
-    candidate: &mut C,
-) -> F1EpisodeReport
+pub fn evaluate_f1<C>(spec: GridSpec, candidate: &mut C) -> F1EpisodeReport
 where
     C: InteractiveCandidate<Observation, Action>,
     C::Error: Display,
 {
     // Exact shortest-path answer is evaluator-private and never passed to the
     // candidate. It is used only to compute the final path-cost regret.
-    let optimal_actions = super::optimal_path(&spec)
-        .and_then(|path| u32::try_from(path.len()).ok());
+    let optimal_actions =
+        super::optimal_path(&spec).and_then(|path| u32::try_from(path.len()).ok());
 
     let mut game = Game::new(spec.clone());
     let mut trace = Trace::default();
@@ -73,7 +71,9 @@ where
         let input = CandidateInput {
             observation: &before,
             legal_actions: &F1_ACTIONS,
-            remaining_actions: spec.max_actions().saturating_sub(game.state().elapsed_actions),
+            remaining_actions: spec
+                .max_actions()
+                .saturating_sub(game.state().elapsed_actions),
             episode_step: game.state().elapsed_actions,
         };
 
@@ -151,9 +151,15 @@ mod tests {
             3,
             3,
             vec![
-                Cell::Floor, Cell::Floor, Cell::Floor,
-                Cell::Floor, Cell::Floor, Cell::Floor,
-                Cell::Floor, Cell::Floor, Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
             ],
             Position::new(0, 0),
             Position::new(2, 2),
@@ -283,7 +289,9 @@ mod tests {
             &mut self,
             _feedback: CandidateFeedback<'_, Observation, Action>,
         ) -> Result<(), Self::Error> {
-            Err(std::io::Error::other("feedback failed after task completion"))
+            Err(std::io::Error::other(
+                "feedback failed after task completion",
+            ))
         }
     }
 
@@ -303,7 +311,10 @@ mod tests {
         assert!(report.success);
         assert!(!report.candidate_protocol_valid);
         assert_eq!(report.actions_attempted, 1);
-        assert_eq!(report.candidate_error.as_deref(), Some("candidate transition feedback failed: feedback failed after task completion"));
+        assert_eq!(
+            report.candidate_error.as_deref(),
+            Some("candidate transition feedback failed: feedback failed after task completion")
+        );
     }
 
     #[test]
