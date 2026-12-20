@@ -245,6 +245,11 @@ pub fn audit_bundle_directory(
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or_else(|| format!("bundle file name is not valid UTF-8: {}", path.display()))?;
+        if !name.starts_with("evidence-record-positive") {
+            return Err(format!(
+                "bundle directory accepts only positive-named records; found '{name}'"
+            ));
+        }
         let raw_json = fs::read_to_string(&path)
             .map_err(|error| format!("read bundle record {}: {error}", path.display()))?;
         records.push((name.to_owned(), raw_json));
@@ -443,7 +448,8 @@ pub fn audit_record_bundle(
 
     let individually_valid_count = record_reports.iter().filter(|report| report.passed).count();
     let dependency_issue_count = dependency_issues.len();
-    let all_passed = individually_valid_count == records.len() && dependency_issue_count == 0;
+    let all_passed =
+        !records.is_empty() && individually_valid_count == records.len() && dependency_issue_count == 0;
 
     BundleReport {
         record_count: records.len(),
@@ -595,7 +601,11 @@ pub fn audit_fixture(
         .get("record_kind")
         .and_then(Value::as_str)
         .unwrap_or("");
-    if claim_status == "supported" || record_kind == "external_approval" {
+    let verification_state = instance
+        .pointer("/verification/state")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if verification_state == "verified" || record_kind == "external_approval" {
         match verify_payload_digest(raw_json) {
             Ok(true) => {}
             Ok(false) => errors.push("integrity.payload_digest does not match the canonical payload".to_owned()),
@@ -739,6 +749,27 @@ mod tests {
     fn jcs_rejects_integer_tokens_outside_i_json_safe_range() {
         assert!(canonicalize_json_text("9007199254740992").is_err());
         assert_eq!(canonicalize_json_text("-0").unwrap(), "0");
+    }
+
+    #[test]
+    fn verified_record_requires_a_matching_payload_digest() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut record: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        record["verification"]["state"] = Value::String("verified".to_owned());
+        let mutated = serde_json::to_string(&record).expect("serialize verified record");
+        let report = audit_fixture(
+            "evidence-record-positive-verified-placeholder-digest.json",
+            &mutated,
+            &validator,
+        );
+        assert!(!report.passed);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| {
+            error.contains("payload_digest does not match the canonical payload")
+        }));
     }
 
     #[test]
