@@ -40,3 +40,8 @@ A no-op cannot pass just because preservation is perfect. A good separation scor
 ## Claim boundary
 
 This v0 is a deterministic synthetic contract fixture. The parent `estimated_stem` artifacts are explicitly synthetic failure-injection proxies, not DeFormer, Demucs, SAM Audio or any neural separator outputs. Exact PCM equality is an oracle-grade synthetic preservation check, not a replacement for #12971's calibrated acoustic observers or #12981's evidence bundle. Hashes bind declared bytes but do not authenticate model execution, legal rights, or hidden provider input. No real-world model or SOTA result is claimed.
+
+
+## Evidence boundaries
+
+The contract verifies complete role inventory, source/output-set lineage, exact separator producer/configuration/prompt identities, edit intent, target-event support, protected-stem byte preservation and deterministic remix reconstruction. Those are integrity/known-answer properties of the synthetic fixture. They do not authenticate external separator execution, prove the underlying recording/license rights, or establish that a real listener perceives the requested edit. Those require independently verified execution receipts, #12971 calibrated acoustic observations, #12981 evidence-bundle verification and human acceptance.
