@@ -82,6 +82,7 @@ pub struct DecisionValueConfigV1 {
     pub minimum_task_cluster_count: usize,
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
+    pub confirmatory_task_family_floor: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,6 +92,7 @@ pub struct DecisionValueObservationV1 {
     pub run_id: String,
     pub task_cluster_id: String,
     pub task_id: String,
+    pub task_family_id: String,
     pub seed_id: String,
     pub pair_block_id: String,
     pub arm: DecisionArmV1,
@@ -249,8 +251,10 @@ pub struct DecisionValueReportV1 {
     pub interpretation_status: String,
     pub independent_task_clusters: usize,
     pub seed_count: usize,
+    pub task_family_count: usize,
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
+    pub confirmatory_task_family_floor: usize,
     pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<ArmDecisionReportV1>,
     pub contrasts_vs_fixed_bm25: Vec<DecisionValueContrastV1>,
@@ -324,6 +328,7 @@ fn validate_config(config: &DecisionValueConfigV1) -> Result<(), DecisionValueRe
         || config.minimum_task_cluster_count < MIN_TASK_CLUSTERS_V1
         || config.confirmatory_task_cluster_floor < config.minimum_task_cluster_count
         || config.confirmatory_seed_floor < MIN_SEEDS_V1
+        || config.confirmatory_task_family_floor < 2
     {
         return Err(DecisionValueRejectV1::InvalidConfig);
     }
@@ -355,6 +360,7 @@ fn validate_observation(
         || row.run_id != config.run_id
         || !valid_id(&row.task_cluster_id)
         || !valid_id(&row.task_id)
+        || !valid_id(&row.task_family_id)
         || !valid_id(&row.seed_id)
         || !valid_id(&row.pair_block_id)
         || !valid_id(&row.selected_action_id)
@@ -502,6 +508,7 @@ fn pair_identity_matches(
     left.run_id == right.run_id
         && left.task_cluster_id == right.task_cluster_id
         && left.task_id == right.task_id
+        && left.task_family_id == right.task_family_id
         && left.seed_id == right.seed_id
         && left.pair_block_id == right.pair_block_id
         && left.assignment_manifest_sha256 == right.assignment_manifest_sha256
@@ -702,15 +709,16 @@ pub fn analyze_decision_value_v1(
         (String, String),
         BTreeMap<DecisionArmV1, &DecisionValueObservationV1>,
     > = BTreeMap::new();
-    let mut task_ids: BTreeMap<String, String> = BTreeMap::new();
+    let mut task_ids: BTreeMap<String, (String, String)> = BTreeMap::new();
     let mut clusters = BTreeSet::new();
     for row in observations {
+        let task_identity = (row.task_id.clone(), row.task_family_id.clone());
         if let Some(existing) = task_ids.get(&row.task_cluster_id) {
-            if existing != &row.task_id {
+            if existing != &task_identity {
                 return Err(DecisionValueRejectV1::PairIdentityMismatch);
             }
         } else {
-            task_ids.insert(row.task_cluster_id.clone(), row.task_id.clone());
+            task_ids.insert(row.task_cluster_id.clone(), task_identity);
         }
         clusters.insert(row.task_cluster_id.clone());
         let key = (row.task_cluster_id.clone(), row.seed_id.clone());
@@ -756,6 +764,9 @@ pub fn analyze_decision_value_v1(
     if clusters.len() < config.minimum_task_cluster_count {
         return Err(DecisionValueRejectV1::InsufficientTaskClusters);
     }
+    let task_families: BTreeSet<&str> = task_ids.values()
+        .map(|(_task, family)| family.as_str())
+        .collect();
 
     let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
         BTreeMap::new();
@@ -1023,10 +1034,13 @@ pub fn analyze_decision_value_v1(
                 .to_owned(),
         independent_task_clusters: clusters.len(),
         seed_count: config.expected_seed_ids.len(),
+        task_family_count: task_families.len(),
         confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
         confirmatory_seed_floor: config.confirmatory_seed_floor,
+        confirmatory_task_family_floor: config.confirmatory_task_family_floor,
         confirmatory_design_floors_met: clusters.len() >= config.confirmatory_task_cluster_floor
-            && config.expected_seed_ids.len() >= config.confirmatory_seed_floor,
+            && config.expected_seed_ids.len() >= config.confirmatory_seed_floor
+            && task_families.len() >= config.confirmatory_task_family_floor,
         arm_reports,
         contrasts_vs_fixed_bm25: contrasts,
         strategy_incremental_over_evsi,
@@ -1074,6 +1088,7 @@ mod tests {
             minimum_task_cluster_count: 2,
             confirmatory_task_cluster_floor: 30,
             confirmatory_seed_floor: 5,
+            confirmatory_task_family_floor: 8,
         }
     }
 
@@ -1119,6 +1134,7 @@ mod tests {
             run_id: config().run_id,
             task_cluster_id: format!("cluster-{task:03}"),
             task_id: format!("task-{task:03}"),
+            task_family_id: format!("family-{}", task % 8),
             seed_id: format!("seed-{:02}", seed + 1),
             pair_block_id: format!("pair-{cell}"),
             arm,
@@ -1274,12 +1290,27 @@ mod tests {
         let report = analyze_decision_value_v1(&config(), &observations(3)).unwrap();
         assert_eq!(report.independent_task_clusters, 3);
         assert_eq!(report.seed_count, 3);
+        assert_eq!(report.task_family_count, 3);
         assert!(!report.confirmatory_design_floors_met);
         assert!(
             report
                 .arm_reports
                 .iter()
                 .all(|row| row.independent_task_clusters == 3)
+        );
+    }
+
+    #[test]
+    fn one_task_cluster_cannot_change_task_family_identity() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| {
+            row.task_cluster_id == "cluster-000"
+                && row.arm == DecisionArmV1::StrategyMemoryEvsi
+        }).unwrap();
+        row.task_family_id = "different-family".into();
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::PairIdentityMismatch)
         );
     }
 
