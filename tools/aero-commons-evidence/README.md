@@ -36,7 +36,7 @@ The schema is compiled offline. External `$ref`, `$dynamicRef` and `$recursiveRe
 5. Schema validation of each positive and negative fixture.
 6. Initial semantic checks:
    - `supported` assertions require verified evidence and at least one artifact;
-   - every record with `verification.state=verified` must have a matching domain-separated payload digest;
+   - every record with `verification.state=verified` must have a matching domain-separated payload digest and at least one evidence artifact;
    - `regulatory_approval` claim level requires an `external_approval` record;
    - `external_approval` requires the regulatory-authority type, regulatory claim level, verified artifact integrity and the original approval artifact.
 7. Bundle mode (`--bundle DIRECTORY`) additionally:
