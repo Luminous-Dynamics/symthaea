@@ -619,7 +619,8 @@ pub fn analyze_decision_critical_v1(
             || reference_a.counterfactual_pair_id != reference_b.counterfactual_pair_id
             || reference_a.assignment_manifest_sha256 != reference_b.assignment_manifest_sha256
             || reference_a.task_spec_sha256 != reference_b.task_spec_sha256
-            || reference_a.invariant_history_projection_sha256 != reference_b.invariant_history_projection_sha256
+            || reference_a.invariant_history_projection_sha256
+                != reference_b.invariant_history_projection_sha256
             || reference_a.current_observation_sha256 != reference_b.current_observation_sha256
             || reference_a.allowed_action_set_sha256 != reference_b.allowed_action_set_sha256
             || reference_a.allowed_action_ids != reference_b.allowed_action_ids
@@ -955,7 +956,9 @@ mod tests {
             randomization_receipt_sha256: digest(&format!("random-{task}-{seed}-{variant:?}")),
             task_spec_sha256: digest(&format!("task-spec-{task}")),
             history_trajectory_sha256: digest(&format!("history-{task}-{seed}-{variant:?}")),
-            invariant_history_projection_sha256: digest(&format!("invariant-history-{task}-{seed}")),
+            invariant_history_projection_sha256: digest(&format!(
+                "invariant-history-{task}-{seed}"
+            )),
             current_observation_sha256: digest(&format!("same-current-observation-{task}")),
             allowed_action_set_sha256: action_digest,
             allowed_action_ids: actions,
@@ -1059,10 +1062,12 @@ mod tests {
     #[test]
     fn invariant_history_projection_must_match_across_pair_variants() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| {
-            row.pair_variant == PairVariantV1::B
-                && row.arm == CriticalMemoryArmV1::FullHistory
-        }).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory
+            })
+            .unwrap();
         row.invariant_history_projection_sha256 = digest("changed-noncritical-history");
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
