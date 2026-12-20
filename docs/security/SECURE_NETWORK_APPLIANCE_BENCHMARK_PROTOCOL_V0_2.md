@@ -321,11 +321,11 @@ Do not write another generic packet generator, network emulator, or vendor confi
 
 ## 12. Board-specific DSA regression extension
 
-The physical suite includes a regression for MxL862xx DSA switches: tagged customer VLANs must survive switch-port egress, and same-VLAN host-to-host ARP must work independently of router-local L3 reachability. Include VLANs with and without a router L3 interface, tagged and untagged/PVID paths, cross-VLAN isolation, mixed 802.1Q/802.1ad where supported, and reboot persistence.
+The physical suite includes a regression for MxL862xx DSA switches: tagged customer VLANs must survive switch-port egress, and same-VLAN host-to-host ARP must work independently of router-local L3 reachability. Include VLANs with and without a router L3 interface; tagged/tagged, tagged/untagged and untagged/PVID permutations; cross-VLAN isolation; 802.1Q and 802.1ad single tags; 802.1Q-outer/802.1ad-inner QinQ where supported; runtime tag-protocol changes; LAG/member failover; and reboot persistence.
 
 This is not redundant with a generic RFC 2889 throughput run. It tests forwarding semantics and isolation, not only frame rate. Use a passive TAP or validated mirror to observe actual wire tags; host captures can be affected by VLAN offload.
 
-Regression source: [OpenWrt issue #25979](https://github.com/openwrt/openwrt/issues/25979) described the failure on BPI-R4 Pro 8X. [PR #26882](https://github.com/openwrt/openwrt/pull/26882) merged a fix into OpenWrt main on 2026-11-25, but its description states that full hardware regression of the final revision, including mixed-tag behavior, was still pending. The test must therefore run against the exact final commit, driver, board revision and switch firmware selected for qualification.
+Regression source: [OpenWrt issue #25979](https://github.com/openwrt/openwrt/issues/25979) described the failure on BPI-R4 Pro 8X. The issue author later reported a physical 8X test of an earlier proposed patch variant for VLAN 70, tagged VLAN 50 and untagged LAN; that evidence does not qualify a later patch revision. [PR #26882](https://github.com/openwrt/openwrt/pull/26882) merged on 2026-11-25 a narrower management-tag fix; its final revision was built for a Pro 4E, and the PR described shared VLAN-aware/mixed-tag egress as separate follow-on work. Later discussion recorded 802.1Q-outer/802.1ad-inner QinQ egress still requiring physical regression. Do not call #26882 a blanket QinQ, tagged/untagged or LAG fix. Retest the exact current OpenWrt commit, DSA driver, board revision and switch firmware.
 
 Use machine-readable SW-003, SW-004 and SW-005 in the v0.2 benchmark manifest and the detailed physical steps in SECURE_NETWORK_APPLIANCE_PHYSICAL_LAB_PROTOCOL_V0_1.md.
 
