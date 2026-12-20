@@ -60,6 +60,11 @@
       "items": { "$ref": "#/$defs/correction_observation" },
       "default": []
     },
+    "artifact_integrity_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifact_integrity_observation" },
+      "default": []
+    },
     "paired_baseline": {
       "oneOf": [
         { "type": "null" },
@@ -232,6 +237,26 @@
           "uniqueItems": true,
           "items": { "type": "string", "minLength": 1 }
         }
+      }
+    },
+    "artifact_integrity_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "task_id",
+        "artifact_layer",
+        "expected_sha256",
+        "observed_text",
+        "candidate_claimed_integrity_valid"
+      ],
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "artifact_layer": { "enum": ["RAW_CAPTURE", "NORMALIZED_TEXT"] },
+        "expected_sha256": { "$ref": "#/$defs/sha256" },
+        "observed_text": { "type": "string" },
+        "candidate_claimed_integrity_valid": { "type": "boolean" }
       }
     },
     "cost_comparison": {
