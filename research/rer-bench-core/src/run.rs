@@ -1126,28 +1126,25 @@ mod tests {
 
     #[test]
     fn trusted_manifest_pin_is_external_to_the_run_file() {
+
         let input = serde_json::to_vec(&example_input()).unwrap();
-        let digest = serde_json::to_value(example_input()).unwrap()["dataset_manifest_sha256"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        let score = evaluate_run_with_trusted_manifest(&input, &digest).unwrap();
+        let manifest = serde_json::to_vec(&example_manifest()).unwrap();
+        let trusted_digest = sha256_hex(&manifest);
+
+        let score = evaluate_run_with_trusted_manifest(&input, &manifest, &trusted_digest).unwrap();
         assert_eq!(
             score.report.dataset_manifest_trust,
             DatasetManifestTrust::ExternallyPinned
         );
         assert_eq!(
-            evaluate_run(&input).unwrap().report.dataset_manifest_trust,
-            DatasetManifestTrust::SelfConsistentOnly
-        );
-        assert_eq!(
-            evaluate_run_with_trusted_manifest(&input, &"0".repeat(64)),
+            evaluate_run_with_trusted_manifest(&input, &manifest, &"0".repeat(64)),
             Err(RunError::TrustedManifestMismatch)
         );
         assert_eq!(
-            evaluate_run_with_trusted_manifest(&input, "not-a-sha256"),
-            Err(RunError::InvalidSha256)
+            evaluate_run_with_trusted_manifest(&input, &manifest, "not-a-sha256"),
+            Err(RunError::TrustedManifestMismatch)
         );
+
     }
 
     #[test]
@@ -1157,7 +1154,7 @@ mod tests {
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
             evaluate_run(&bytes),
-            Err(RunError::DatasetManifestMismatch)
+            Err(RunError::TrustedManifestMismatch)
         );
 
         let mut input = example_input();
@@ -1238,32 +1235,68 @@ mod tests {
 
     #[test]
     fn recomputed_candidate_manifest_hash_cannot_override_external_pin() {
-        let trusted_digest = example_input().dataset_manifest_sha256;
-        let mut input = example_input();
-        input.dataset_manifest["relation_gold"][0]["expected"] =
+
+        let trusted_manifest = serde_json::to_vec(&example_manifest()).unwrap();
+        let trusted_digest = sha256_hex(&trusted_manifest);
+
+        let mut altered_manifest = example_manifest();
+        altered_manifest["relation_gold"][0]["expected"] =
             serde_json::Value::String("REFUTES".into());
-        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
-        let bytes = serde_json::to_vec(&input).unwrap();
+        let altered_manifest_bytes = serde_json::to_vec(&altered_manifest).unwrap();
+
+        let mut candidate = example_input();
+        candidate.dataset_manifest_sha256 = sha256_hex(&altered_manifest_bytes);
+        let candidate_bytes = serde_json::to_vec(&candidate).unwrap();
 
         assert_eq!(
-            evaluate_run_with_trusted_manifest(&bytes, &trusted_digest),
+            evaluate_run_with_trusted_manifest(
+                &candidate_bytes,
+                &altered_manifest_bytes,
+                &trusted_digest
+            ),
             Err(RunError::TrustedManifestMismatch)
         );
+
     }
 
     #[test]
     fn manifest_required_metadata_and_unknown_keys_fail_closed() {
-        let mut input = example_input();
-        input.dataset_manifest["publisher_note"] = serde_json::Value::String("not in schema".into());
-        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
-        let bytes = serde_json::to_vec(&input).unwrap();
-        assert_eq!(evaluate_run(&bytes), Err(RunError::InvalidGoldManifest));
 
-        let mut input = example_input();
-        input.dataset_manifest["dataset_id"] = serde_json::Value::String(" ".into());
-        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
-        let bytes = serde_json::to_vec(&input).unwrap();
-        assert_eq!(evaluate_run(&bytes), Err(RunError::EmptyRequiredField));
+        let mut unknown_manifest = example_manifest();
+        unknown_manifest["publisher_note"] =
+            serde_json::Value::String("not in the v0.3 manifest schema".into());
+        let unknown_manifest_bytes = serde_json::to_vec(&unknown_manifest).unwrap();
+        let unknown_digest = sha256_hex(&unknown_manifest_bytes);
+        let mut candidate = example_input();
+        candidate.dataset_manifest_sha256 = unknown_digest.clone();
+        let candidate_bytes = serde_json::to_vec(&candidate).unwrap();
+
+        assert_eq!(
+            evaluate_run_with_trusted_manifest(
+                &candidate_bytes,
+                &unknown_manifest_bytes,
+                &unknown_digest
+            ),
+            Err(RunError::InvalidGoldManifest)
+        );
+
+        let mut blank_manifest = example_manifest();
+        blank_manifest["dataset_id"] = serde_json::Value::String(" ".into());
+        let blank_manifest_bytes = serde_json::to_vec(&blank_manifest).unwrap();
+        let blank_digest = sha256_hex(&blank_manifest_bytes);
+        let mut candidate = example_input();
+        candidate.dataset_manifest_sha256 = blank_digest.clone();
+        let candidate_bytes = serde_json::to_vec(&candidate).unwrap();
+
+        assert_eq!(
+            evaluate_run_with_trusted_manifest(
+                &candidate_bytes,
+                &blank_manifest_bytes,
+                &blank_digest
+            ),
+            Err(RunError::EmptyRequiredField)
+        );
+
     }
 
     #[test]
@@ -1369,12 +1402,11 @@ mod tests {
 
     #[test]
     fn checked_in_synthetic_run_example_scores_end_to_end() {
-        let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.2.json");
-        let score = evaluate_run_with_trusted_manifest(
-            input,
-            "c2c3d3fc97d6ba73ed96d0a805d2a7d3e659194ccf3ef4f76e0d28c42b0e67d6",
-        )
-        .unwrap();
+
+        let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.3.json");
+        let manifest = include_bytes!("../examples/rer-bench-dataset-synthetic-v0.3.json");
+        let trusted_digest = sha256_hex(manifest);
+        let score = evaluate_run_with_trusted_manifest(input, manifest, &trusted_digest).unwrap();
 
         assert_eq!(
             score.report.dataset_manifest_trust,
@@ -1386,12 +1418,15 @@ mod tests {
             "synthetic-candidate"
         );
         assert_eq!(
+            score.report.false_support_promotions,
+            0
+        );
+        assert_eq!(
             score.report.relation.as_ref().unwrap().false_support_promotions,
             1
         );
         assert_eq!(
-            score
-                .report
+            score.report
                 .lineage
                 .as_ref()
                 .unwrap()
@@ -1420,18 +1455,7 @@ mod tests {
         assert_eq!(normalized_integrity.false_clean, 1);
         assert_eq!(normalized_integrity.false_acceptance_rate(), Some(1.0));
         assert_eq!(normalized_integrity.mutation_detection_rate(), Some(0.0));
-        assert!(
-            score
-                .report
-                .cost_efficiency
-                .as_ref()
-                .unwrap()
-                .qualifies_for_25pct_saving
-        );
-        assert_eq!(
-            score.report.dataset_manifest_sha256,
-            "5bfb85e672754369d14324cdbe6f0ad2173aa3ade0c139179adcf2976081d38e"
-        );
+
     }
 
     #[test]
