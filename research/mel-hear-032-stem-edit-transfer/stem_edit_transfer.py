@@ -266,6 +266,10 @@ def build_synthetic_fixture(
         "pre_edit_stems": pre_refs,
         "edit_operation": operation,
         "protected_roles": [role for role in roles if role != target_role],
+        "edit_request_sha256": sha256_bytes(canonical_json({
+            "edit_operation": operation,
+            "protected_roles": [role for role in roles if role != target_role],
+        })),
         "post_edit_stems": post_refs,
         "post_edit_remix": {"path": remix_name, "sha256": remix_digest},
         "edit_engine": {
@@ -324,6 +328,30 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
     ):
         raise ValueError("stem-edit source/output-set lineage mismatch")
 
+    separator_receipts = sidecar.get("separator_receipts")
+    if not isinstance(separator_receipts, list) or len(separator_receipts) != len(roles):
+        raise ValueError("separator receipts must cover the complete 12-role output set")
+    separator_by_role: dict[str, dict[str, Any]] = {}
+    for receipt in separator_receipts:
+        role = receipt.get("role")
+        if role not in roles or role in separator_by_role:
+            raise ValueError("separator receipt role inventory is invalid or duplicated")
+        expected = role_map[role]["artifacts"]["estimated_stem"]
+        if (
+            receipt.get("provenance_kind") != expected.get("provenance_kind")
+            or receipt.get("producer_sha256") != expected.get("producer_sha256")
+            or receipt.get("configuration_sha256") != expected.get("configuration_sha256")
+            or receipt.get("prompt_sha256") != expected.get("prompt_sha256")
+        ):
+            raise ValueError(f"separator receipt does not match exact upstream producer/config: {role}")
+        for field in ("producer_sha256", "configuration_sha256", "prompt_sha256"):
+            value = receipt.get(field)
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                raise ValueError(f"separator receipt has invalid {field}: {role}")
+        separator_by_role[role] = receipt
+    if set(separator_by_role) != set(roles):
+        raise ValueError("separator receipts do not cover the exact 12-role inventory")
+
     pre_records = sidecar.get("pre_edit_stems")
     post_records = sidecar.get("post_edit_stems")
     if not isinstance(pre_records, list) or not isinstance(post_records, list):
@@ -379,6 +407,22 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
     factor = op.get("gain_factor")
     if not isinstance(factor, (float, int)) or isinstance(factor, bool) or not math.isfinite(factor) or not 0.0 < factor < 1.0:
         raise ValueError("invalid gain factor")
+    expected_request_digest = sha256_bytes(canonical_json({
+        "edit_operation": op,
+        "protected_roles": sidecar["protected_roles"],
+    }))
+    if sidecar.get("edit_request_sha256") != expected_request_digest:
+        raise ValueError("edit request digest does not match the operation/protection contract")
+    expected_intervals = target_case["reference"]["oracle_stem"]["intervals_samples"]
+    if interval not in expected_intervals:
+        raise ValueError("edit support is not aligned to a known target event interval")
+    engine = sidecar.get("edit_engine")
+    if not isinstance(engine, dict) or engine.get("kind") != "synthetic_known_answer":
+        raise ValueError("v0 requires an explicit synthetic edit engine")
+    for field in ("engine_sha256", "configuration_sha256", "execution_receipt_sha256"):
+        value = engine.get(field)
+        if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+            raise ValueError(f"edit engine has invalid {field}")
 
     start, end = interval
     source = pre_samples[target_role]
