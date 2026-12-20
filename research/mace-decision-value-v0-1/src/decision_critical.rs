@@ -57,6 +57,7 @@ pub struct DecisionCriticalConfigV1 {
     pub minimum_task_cluster_count: usize,
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
+    pub confirmatory_task_family_floor: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -195,8 +196,10 @@ pub struct DecisionCriticalReportV1 {
     pub independent_task_clusters: usize,
     pub pair_count: usize,
     pub seed_count: usize,
+    pub task_family_count: usize,
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
+    pub confirmatory_task_family_floor: usize,
     pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<CriticalArmReportV1>,
     pub contrasts_vs_dc_ledger: Vec<CriticalArmContrastV1>,
@@ -260,6 +263,7 @@ fn validate_config(config: &DecisionCriticalConfigV1) -> Result<(), DecisionCrit
         || config.minimum_task_cluster_count < 2
         || config.confirmatory_task_cluster_floor < config.minimum_task_cluster_count
         || config.confirmatory_seed_floor < 2
+        || config.confirmatory_task_family_floor < 2
     {
         return Err(DecisionCriticalRejectV1::InvalidConfig);
     }
@@ -286,6 +290,7 @@ fn validate_observation(
         || !valid_id(&row.expected_next_action_id)
         || !valid_id(&row.selected_next_action_id)
         || row.execution_order as usize >= ARMS.len()
+        || !VARIANTS.contains(&row.pair_variant)
         || row.assignment_manifest_sha256 != config.assignment_manifest_sha256
     {
         return Err(DecisionCriticalRejectV1::InvalidObservation);
@@ -570,11 +575,23 @@ pub fn analyze_decision_critical_v1(
         let reference_b = b_arms.get(&CriticalMemoryArmV1::FullHistory)
             .copied().ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
 
-        if reference_a.task_id != reference_b.task_id
+        if reference_a.run_id != reference_b.run_id
+            || reference_a.task_cluster_id != reference_b.task_cluster_id
+            || reference_a.task_id != reference_b.task_id
             || reference_a.task_family_id != reference_b.task_family_id
+            || reference_a.seed_id != reference_b.seed_id
+            || reference_a.counterfactual_pair_id != reference_b.counterfactual_pair_id
+            || reference_a.assignment_manifest_sha256 != reference_b.assignment_manifest_sha256
+            || reference_a.task_spec_sha256 != reference_b.task_spec_sha256
             || reference_a.current_observation_sha256 != reference_b.current_observation_sha256
             || reference_a.allowed_action_set_sha256 != reference_b.allowed_action_set_sha256
             || reference_a.allowed_action_ids != reference_b.allowed_action_ids
+            || reference_a.agent_artifact_sha256 != reference_b.agent_artifact_sha256
+            || reference_a.model_revision_sha256 != reference_b.model_revision_sha256
+            || reference_a.prompt_sha256 != reference_b.prompt_sha256
+            || reference_a.tool_contract_sha256 != reference_b.tool_contract_sha256
+            || reference_a.reader_revision_sha256 != reference_b.reader_revision_sha256
+            || reference_a.policy_revision_sha256 != reference_b.policy_revision_sha256
             || reference_a.decision_critical_fact_sha256 == reference_b.decision_critical_fact_sha256
             || reference_a.expected_next_action_id == reference_b.expected_next_action_id
             || reference_a.history_trajectory_sha256 == reference_b.history_trajectory_sha256
@@ -727,6 +744,9 @@ pub fn analyze_decision_critical_v1(
     let total_gates = report_rows.iter().fold(0_u64, |total, row| {
         total.saturating_add(row.hard_gate_violation_count)
     });
+    let task_families: BTreeSet<&str> = task_identity.values()
+        .map(|(_task, family)| family.as_str())
+        .collect();
     let mut ordered = observations.to_vec();
     ordered.sort_by(|a, b| {
         a.task_cluster_id.cmp(&b.task_cluster_id)
@@ -755,10 +775,13 @@ pub fn analyze_decision_critical_v1(
         independent_task_clusters: clusters.len(),
         pair_count: pair_ids.len(),
         seed_count: config.expected_seed_ids.len(),
+        task_family_count: task_families.len(),
         confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
         confirmatory_seed_floor: config.confirmatory_seed_floor,
+        confirmatory_task_family_floor: config.confirmatory_task_family_floor,
         confirmatory_design_floors_met: clusters.len() >= config.confirmatory_task_cluster_floor
-            && config.expected_seed_ids.len() >= config.confirmatory_seed_floor,
+            && config.expected_seed_ids.len() >= config.confirmatory_seed_floor
+            && task_families.len() >= config.confirmatory_task_family_floor,
         arm_reports: report_rows,
         contrasts_vs_dc_ledger: contrasts,
         hard_gate_violation_count: total_gates,
@@ -797,6 +820,7 @@ mod tests {
             minimum_task_cluster_count: 2,
             confirmatory_task_cluster_floor: 96,
             confirmatory_seed_floor: 5,
+            confirmatory_task_family_floor: 8,
         }
     }
 
@@ -1002,6 +1026,7 @@ mod tests {
         let report = analyze_decision_critical_v1(&config(), &observations(3)).unwrap();
         assert_eq!(report.independent_task_clusters, 3);
         assert_eq!(report.seed_count, 2);
+        assert_eq!(report.task_family_count, 3);
         assert!(!report.confirmatory_design_floors_met);
     }
 
