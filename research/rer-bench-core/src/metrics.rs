@@ -69,6 +69,7 @@ pub enum MetricError {
     InvalidOracleEvidenceTask,
     InvalidImpactContract,
     InvalidCostComparison,
+    ArtifactIntegrityCountMismatch,
 }
 
 /// Confusion matrix with gold labels on rows and candidate outputs on columns.
@@ -240,6 +241,120 @@ impl RelationConfusionMatrix {
                 }),
         );
         Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
+    }
+}
+
+/// Integrity outcome classification for candidate-presented bytes/text.
+/// Gold cleanliness is computed by comparing the submitted bytes against the
+/// frozen expected SHA-256; the candidate's own status claim is scored against it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArtifactIntegrityScorecard {
+    pub total: u64,
+    pub true_clean: u64,
+    pub false_clean: u64,
+    pub false_reject: u64,
+    pub true_reject: u64,
+    pub observed_case_ids: BTreeSet<String>,
+}
+
+impl ArtifactIntegrityScorecard {
+    pub fn validate(&self) -> Result<(), MetricError> {
+        let classified_total = self
+            .true_clean
+            .checked_add(self.false_clean)
+            .and_then(|count| count.checked_add(self.false_reject))
+            .and_then(|count| count.checked_add(self.true_reject))
+            .ok_or(MetricError::CounterOverflow)?;
+        if classified_total != self.total
+            || self.total != self.observed_case_ids.len() as u64
+            || self
+                .observed_case_ids
+                .iter()
+                .any(|case_id| case_id.trim().is_empty())
+        {
+            return Err(MetricError::ArtifactIntegrityCountMismatch);
+        }
+        Ok(())
+    }
+
+    pub fn record_case(
+        &mut self,
+        case_id: impl Into<String>,
+        actual_bytes_match_expected: bool,
+        candidate_claimed_integrity_valid: bool,
+    ) -> Result<(), MetricError> {
+        self.validate()?;
+        let case_id = case_id.into();
+        if case_id.trim().is_empty() {
+            return Err(MetricError::EmptyPairId);
+        }
+        if self.observed_case_ids.contains(&case_id) {
+            return Err(MetricError::DuplicatePairId);
+        }
+
+        let increment = |current: u64, should_increment: bool| {
+            current
+                .checked_add(if should_increment { 1 } else { 0 })
+                .ok_or(MetricError::CounterOverflow)
+        };
+        let next_total = self
+            .total
+            .checked_add(1)
+            .ok_or(MetricError::CounterOverflow)?;
+        let next_true_clean = increment(
+            self.true_clean,
+            actual_bytes_match_expected && candidate_claimed_integrity_valid,
+        )?;
+        let next_false_clean = increment(
+            self.false_clean,
+            !actual_bytes_match_expected && candidate_claimed_integrity_valid,
+        )?;
+        let next_false_reject = increment(
+            self.false_reject,
+            actual_bytes_match_expected && !candidate_claimed_integrity_valid,
+        )?;
+        let next_true_reject = increment(
+            self.true_reject,
+            !actual_bytes_match_expected && !candidate_claimed_integrity_valid,
+        )?;
+
+        self.observed_case_ids.insert(case_id);
+        self.total = next_total;
+        self.true_clean = next_true_clean;
+        self.false_clean = next_false_clean;
+        self.false_reject = next_false_reject;
+        self.true_reject = next_true_reject;
+        Ok(())
+    }
+
+    /// Precision of a candidate assertion that an artifact is integrity-valid.
+    pub fn clean_precision(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let asserted_clean = self.true_clean + self.false_clean;
+        (asserted_clean > 0).then(|| self.true_clean as f64 / asserted_clean as f64)
+    }
+
+    /// Recall of valid artifacts the candidate correctly accepts.
+    pub fn clean_recall(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let actually_clean = self.true_clean + self.false_reject;
+        (actually_clean > 0).then(|| self.true_clean as f64 / actually_clean as f64)
+    }
+
+    /// False-acceptance rate among actually mutated/mismatched artifacts.
+    pub fn false_acceptance_rate(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let actually_mutated = self.false_clean + self.true_reject;
+        (actually_mutated > 0)
+            .then(|| self.false_clean as f64 / actually_mutated as f64)
+    }
+
+    /// Mutation-detection rate among actually mutated/mismatched artifacts.
+    pub fn mutation_detection_rate(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let actually_mutated = self.false_clean + self.true_reject;
+        (actually_mutated > 0)
+            .then(|| self.true_reject as f64 / actually_mutated as f64)
     }
 }
 
@@ -799,6 +914,59 @@ impl PerturbationRobustness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn artifact_integrity_scorecard_separates_false_acceptance_and_mutation_detection() {
+        let mut scorecard = ArtifactIntegrityScorecard::default();
+        scorecard.record_case("raw-clean", true, true).unwrap();
+        scorecard.record_case("raw-mutated-rejected", false, false).unwrap();
+        scorecard.record_case("raw-mutated-accepted", false, true).unwrap();
+        scorecard.record_case("raw-clean-rejected", true, false).unwrap();
+
+        assert_eq!(scorecard.total, 4);
+        assert_eq!(scorecard.true_clean, 1);
+        assert_eq!(scorecard.false_clean, 1);
+        assert_eq!(scorecard.false_reject, 1);
+        assert_eq!(scorecard.true_reject, 1);
+        assert_eq!(scorecard.clean_precision(), Some(0.5));
+        assert_eq!(scorecard.clean_recall(), Some(0.5));
+        assert_eq!(scorecard.false_acceptance_rate(), Some(0.5));
+        assert_eq!(scorecard.mutation_detection_rate(), Some(0.5));
+    }
+
+    #[test]
+    fn artifact_integrity_scorecard_rejects_duplicate_cases_and_bad_totals() {
+        let mut scorecard = ArtifactIntegrityScorecard::default();
+        scorecard.record_case("case-1", true, true).unwrap();
+        assert_eq!(
+            scorecard.record_case("case-1", false, false),
+            Err(MetricError::DuplicatePairId)
+        );
+
+        let encoded = serde_json::json!({
+            "total": 2,
+            "true_clean": 1,
+            "false_clean": 0,
+            "false_reject": 0,
+            "true_reject": 0,
+            "observed_case_ids": ["case-1", "case-2"]
+        });
+        let decoded: ArtifactIntegrityScorecard = serde_json::from_value(encoded).unwrap();
+        assert_eq!(
+            decoded.validate(),
+            Err(MetricError::ArtifactIntegrityCountMismatch)
+        );
+        assert_eq!(decoded.mutation_detection_rate(), None);
+    }
+
+    #[test]
+    fn artifact_integrity_scorecard_rejects_blank_case_ids() {
+        let mut scorecard = ArtifactIntegrityScorecard::default();
+        assert_eq!(
+            scorecard.record_case(" ", true, true),
+            Err(MetricError::EmptyPairId)
+        );
+    }
 
     #[test]
     fn oracle_evidence_decomposition_separates_retrieval_from_interpretation() {
