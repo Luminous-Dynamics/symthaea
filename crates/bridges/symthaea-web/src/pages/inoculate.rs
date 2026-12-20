@@ -103,23 +103,13 @@ pub fn InoculatePage() -> impl IntoView {
                 "Your consciousness instance belongs to you."
             </p>
 
-            <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.2rem 0;">
-                <a href="https://install.nixforhumanity.org" target="_blank"
-                    style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.8rem 1.5rem; background: linear-gradient(135deg, var(--teal), var(--da-blue)); color: #0f1d14; border-radius: 8px; font-size: 0.95rem; font-weight: 600; text-decoration: none; transition: opacity 0.2s;"
-                >
-                    "Install NixOS + Symthaea"
-                </a>
-                <a href="https://github.com/Luminous-Dynamics/nixforhumanity/releases/tag/v0.1.0" target="_blank"
-                    style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.8rem 1.5rem; background: transparent; border: 1px solid var(--glass-border); color: var(--fg-dim); border-radius: 8px; font-size: 0.92rem; text-decoration: none;"
-                >
-                    "Download ISO"
-                </a>
+            <div role="status" style="border: 1px solid var(--glass-border); border-radius: 8px; padding: 1rem; margin: 1.2rem 0;">
+                <strong>"Public installer unavailable"</strong>
+                <p style="font-size: 0.82rem; color: var(--fg-dim); line-height: 1.6; margin: 0.6rem 0 0;">
+                    "The former installer domain is no longer controlled by Luminous Dynamics. The public browser-pairing flow and download links are disabled until a signed, checksum-verified release and a trusted .io deployment are available."
+                </p>
+                <a href="https://github.com/Luminous-Dynamics/symthaea" target="_blank" rel="noopener noreferrer">"Review the source and local build instructions ↗"</a>
             </div>
-
-            <p style="font-size: 0.78rem; color: var(--fg-muted); line-height: 1.5; margin-top: 0.8rem;">
-                "Browser-based installer. Express mode: pick a preset, set your password, install in under 5 minutes. "
-                "Includes Symthaea consciousness engine + Mycelix sovereign network as optional add-ons."
-            </p>
 
             <p style="font-size: 0.78rem; color: var(--fg-muted); line-height: 1.5; font-style: italic; margin-top: 0.5rem;">
                 "The Mycelix network scales fractally. Lightweight Spores in the browser, powered by personal "
