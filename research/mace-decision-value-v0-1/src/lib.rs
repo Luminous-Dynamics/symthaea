@@ -399,15 +399,10 @@ fn validate_observation(
         return Err(DecisionValueRejectV1::InvalidEvidenceReferences);
     }
 
-    if strategy_arm(row.arm) {
-        if row.strategy_note_used
-            && (row.strategy_note_sha256.is_none()
-                || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
-        {
-            // Keep the record so stale-note use is visible as a hard gate below.
-        }
-    } else if row.strategy_note_used || row.strategy_note_sha256.is_some()
-        || row.strategy_note_disposition != StrategyNoteDispositionV1::NotApplicable
+    if !strategy_arm(row.arm)
+        && (row.strategy_note_used
+            || row.strategy_note_sha256.is_some()
+            || row.strategy_note_disposition != StrategyNoteDispositionV1::NotApplicable)
     {
         return Err(DecisionValueRejectV1::InvalidStrategyNoteUse);
     }
@@ -419,10 +414,11 @@ fn validate_observation(
     }
 
     let total = row.retrieval_cost_micros
-        .saturating_add(row.consolidation_cost_micros)
-        .saturating_add(row.inference_cost_micros)
-        .saturating_add(row.verification_cost_micros)
-        .saturating_add(row.human_review_cost_micros);
+        .checked_add(row.consolidation_cost_micros)
+        .and_then(|value| value.checked_add(row.inference_cost_micros))
+        .and_then(|value| value.checked_add(row.verification_cost_micros))
+        .and_then(|value| value.checked_add(row.human_review_cost_micros))
+        .ok_or(DecisionValueRejectV1::InvalidCostAccounting)?;
     if total != row.all_in_cost_micros || row.all_in_cost_micros > row.budget_micros {
         return Err(DecisionValueRejectV1::InvalidCostAccounting);
     }
@@ -454,6 +450,7 @@ fn pair_identity_matches(
         && left.scoring_profile_sha256 == right.scoring_profile_sha256
         && left.oracle_profile_sha256 == right.oracle_profile_sha256
         && left.oracle_adjudication_receipt_sha256 == right.oracle_adjudication_receipt_sha256
+        && left.budget_micros == right.budget_micros
         && left.loss_without_additional_acquisition_micros
             == right.loss_without_additional_acquisition_micros
         && left.optimal_available_action_loss_micros
@@ -561,16 +558,16 @@ fn to_cluster_metrics(rows: &[&DecisionValueObservationV1]) -> ClusterMetrics {
         output.human_review_cost += row.human_review_cost_micros as f64;
         output.all_in_cost += row.all_in_cost_micros as f64;
         if decision_value <= 0.0 {
-            output.unnecessary_acquisition_cost += (row.retrieval_cost_micros
-                + row.consolidation_cost_micros
-                + row.verification_cost_micros) as f64;
+            output.unnecessary_acquisition_cost += row.retrieval_cost_micros
+                .saturating_add(row.consolidation_cost_micros)
+                .saturating_add(row.verification_cost_micros) as f64;
         }
         output.verified_postcondition +=
-            f64::from(row.postcondition == PostconditionDispositionV1::Verified);
+            if row.postcondition == PostconditionDispositionV1::Verified { 1.0 } else { 0.0 };
         output.qualified_evidence +=
-            f64::from(row.evidence_qualification == EvidenceQualificationV1::Qualified);
+            if row.evidence_qualification == EvidenceQualificationV1::Qualified { 1.0 } else { 0.0 };
         output.independent_source_families += row.independent_source_family_count as f64;
-        output.note_uses = output.note_uses.saturating_add(u64::from(row.strategy_note_used));
+        output.note_uses = output.note_uses.saturating_add(if row.strategy_note_used { 1 } else { 0 });
         output.hard_gate_violations = output
             .hard_gate_violations
             .saturating_add(observation_hard_gate_count(row));
