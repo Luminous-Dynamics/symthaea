@@ -61,9 +61,7 @@ Do not conflate this with Static Deformation Test Case 2a(E) below. The working 
 - Case: NASA CRM wing/body cruise, steady CFD verification.
 - Published point (current Scatter WG v3 case sheet): Mach 0.85; chord Reynolds number (5\times10^6); angle of attack 2.50°; static temperature 100°F (559.67°R / 310.928 K).
 - Working-group steady-RANS prescription: French Vanilla Spalart–Allmaras negative (`SA-neg`), all terms; adiabatic wall; residual convergence to approximately (10^{-10}) as described by the case sheet. Exact solver options and stopping criteria must be transcribed from the selected case revision.
-- Other stated reference constants: (gamma=1.4), (Pr=0.72), (Pr_t=0.90), farfield (	ilde{
-u}/
-u=3). Record units, Sutherland-law constants and the reference viscosity calculation exactly as specified by the case package.
+- Other stated reference constants: gamma=1.4; Pr=0.72; Pr_t=0.90; farfield nu_tilde/nu=3. Sutherland-law values in the case sheet: mu0=1.716e-5 kg/(m s), T0=491.6 deg R, S=198.6 deg R. Reproduce the case-sheet viscosity calculation exactly; do not round or silently substitute another atmospheric reference.
 - Geometry: NASA CRM wing/body configuration with the Low-Quality (LoQ) aero-elastic deflections measured in the European Transonic Windtunnel (ETW); use the appropriate committee geometry for the declared operating point.
 - Grid family: `DPW8/Scatter/Test_Case_2`; L1 Tiny, L2 Coarse, L3 Medium, L4 Fine, L5 Extra-fine, L6 Ultra-fine. Four are required and six are desirable.
 - Case-description reference values: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the workshop coordinate and coefficient conventions.
