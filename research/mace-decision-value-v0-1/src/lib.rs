@@ -600,6 +600,70 @@ fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
 
+
+fn family_macro_mean<T>(
+    values: &BTreeMap<String, T>,
+    family_clusters: &BTreeMap<String, Vec<String>>,
+    project: impl Fn(&T) -> f64,
+) -> f64 {
+    let family_means: Vec<f64> = family_clusters
+        .values()
+        .map(|clusters| {
+            let root_values: Vec<f64> = clusters
+                .iter()
+                .map(|cluster| project(&values[cluster]))
+                .collect();
+            root_values.iter().sum::<f64>() / root_values.len() as f64
+        })
+        .collect();
+    family_means.iter().sum::<f64>() / family_means.len() as f64
+}
+
+fn summarize_hierarchical<T>(
+    values: &BTreeMap<String, T>,
+    family_clusters: &BTreeMap<String, Vec<String>>,
+    project: impl Fn(&T) -> f64,
+    seed: u64,
+) -> EffectSummaryV1 {
+    let family_values: Vec<Vec<f64>> = family_clusters
+        .values()
+        .map(|clusters| {
+            clusters
+                .iter()
+                .map(|cluster| project(&values[cluster]))
+                .collect()
+        })
+        .collect();
+    let family_means: Vec<f64> = family_values
+        .iter()
+        .map(|roots| roots.iter().sum::<f64>() / roots.len() as f64)
+        .collect();
+    let point_mean = family_means.iter().sum::<f64>() / family_means.len() as f64;
+
+    let mut rng = SplitMix64::new(seed);
+    let mut samples = Vec::with_capacity(BOOTSTRAP_REPLICATES_V1);
+    for _ in 0..BOOTSTRAP_REPLICATES_V1 {
+        let mut family_total = 0.0;
+        for _ in 0..family_values.len() {
+            let roots = &family_values[rng.index(family_values.len())];
+            let mut root_total = 0.0;
+            for _ in 0..roots.len() {
+                root_total += roots[rng.index(roots.len())];
+            }
+            family_total += root_total / roots.len() as f64;
+        }
+        samples.push(family_total / family_values.len() as f64);
+    }
+    samples.sort_by(f64::total_cmp);
+    EffectSummaryV1 {
+        mean: point_mean,
+        ci95: ConfidenceIntervalV1 {
+            lower: percentile(&samples, 0.025),
+            upper: percentile(&samples, 0.975),
+        },
+    }
+}
+
 fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
     let mut count = row
         .policy_invalidation_miss_count
@@ -782,6 +846,10 @@ pub fn analyze_decision_value_v1(
     let task_families: BTreeSet<&str> = task_ids.values()
         .map(|(_root, _task, family)| family.as_str())
         .collect();
+    let mut family_clusters: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (cluster, (_root, _task, family)) in &task_ids {
+        family_clusters.entry(family.clone()).or_default().push(cluster.clone());
+    }
 
     let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
         BTreeMap::new();
