@@ -435,7 +435,8 @@
         "canonical_sha256",
         "confirmatory_task_cluster_floor",
         "confirmatory_seed_floor",
-        "confirmatory_design_floors_met"
+        "confirmatory_design_floors_met",
+        "strategy_incremental_over_evsi"
       ],
       "properties": {
         "schema_version": {
@@ -488,7 +489,10 @@
         "contrasts_vs_fixed_bm25": {
           "type": "array",
           "minItems": 5,
-          "maxItems": 5
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/contrast"
+          }
         },
         "policy_invalidation_misses": {
           "type": "integer",
@@ -538,6 +542,50 @@
         },
         "confirmatory_design_floors_met": {
           "type": "boolean"
+        },
+        "strategy_incremental_over_evsi": {
+          "$ref": "#/$defs/contrast"
+        }
+      }
+    },
+    "contrast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contrast_id",
+        "treatment_arm",
+        "reference_arm",
+        "decision_regret_delta_micros",
+        "decision_value_delta_micros",
+        "all_in_cost_delta_micros",
+        "unnecessary_acquisition_cost_delta_micros",
+        "verified_postcondition_fraction_delta"
+      ],
+      "properties": {
+        "contrast_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "treatment_arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "reference_arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "decision_regret_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "decision_value_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "all_in_cost_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "unnecessary_acquisition_cost_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "verified_postcondition_fraction_delta": {
+          "$ref": "#/$defs/metric"
         }
       }
     }
