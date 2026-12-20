@@ -66,6 +66,7 @@ pub enum MetricError {
     CountTotalMismatch,
     PerturbationCountMismatch,
     ConflictingImpactContract,
+    LineageCountMismatch,
 }
 
 /// Confusion matrix with gold labels on rows and candidate outputs on columns.
@@ -218,6 +219,108 @@ impl RelationConfusionMatrix {
                 }),
         );
         Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
+    }
+}
+
+/// Binary scorecard for whether the candidate is entitled to count a source
+/// pair as independent corroboration. Gold labels come from sealed, expert-
+—adjudicated lineage fixtures; a different domain or URL is not itself proof.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineageIndependenceScorecard {
+    pub total: u64,
+    pub true_positive: u64,
+    pub false_positive: u64,
+    pub false_negative: u64,
+    pub true_negative: u64,
+    pub observed_case_ids: BTreeSet<String>,
+}
+
+impl LineageIndependenceScorecard {
+    pub fn validate(&self) -> Result<(), MetricError> {
+        let observed_total = self
+            .true_positive
+            .checked_add(self.false_positive)
+            .and_then(|count| count.checked_add(self.false_negative))
+            .and_then(|count| count.checked_add(self.true_negative))
+            .ok_or(MetricError::CounterOverflow)?;
+        if observed_total != self.total
+            || self.total != self.observed_case_ids.len() as u64
+            || self.observed_case_ids.iter().any(|case_id| case_id.trim().is_empty())
+        {
+            return Err(MetricError::LineageCountMismatch);
+        }
+        Ok(())
+    }
+
+    pub fn record_case(
+        &mut self,
+        case_id: impl Into<String>,
+        gold_independent: bool,
+        candidate_claimed_independent: bool,
+    ) -> Result<(), MetricError> {
+        self.validate()?;
+        let case_id = case_id.into();
+        if case_id.trim().is_empty() {
+            return Err(MetricError::EmptyPairId);
+        }
+        if self.observed_case_ids.contains(&case_id) {
+            return Err(MetricError::DuplicatePairId);
+        }
+        let next_total = self
+            .total
+            .checked_add(1)
+            .ok_or(MetricError::CounterOverflow)?;
+        let next_count = |count: u64, increment: bool| {
+            count
+                .checked_add(if increment { 1 } else { 0 })
+                .ok_or(MetricError::CounterOverflow)
+        };
+        let next_true_positive = next_count(
+            self.true_positive,
+            gold_independent && candidate_claimed_independent,
+        )?;
+        let next_false_positive = next_count(
+            self.false_positive,
+            !gold_independent && candidate_claimed_independent,
+        )?;
+        let next_false_negative = next_count(
+            self.false_negative,
+            gold_independent && !candidate_claimed_independent,
+        )?;
+        let next_true_negative = next_count(
+            self.true_negative,
+            !gold_independent && !candidate_claimed_independent,
+        )?;
+
+        self.observed_case_ids.insert(case_id);
+        self.total = next_total;
+        self.true_positive = next_true_positive;
+        self.false_positive = next_false_positive;
+        self.false_negative = next_false_negative;
+        self.true_negative = next_true_negative;
+        Ok(())
+    }
+
+    pub fn precision(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let predicted_positive = self.true_positive + self.false_positive;
+        (predicted_positive > 0)
+            .then(|| self.true_positive as f64 / predicted_positive as f64)
+    }
+
+    pub fn recall(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let gold_positive = self.true_positive + self.false_negative;
+        (gold_positive > 0).then(|| self.true_positive as f64 / gold_positive as f64)
+    }
+
+    /// False-positive rate: proportion of gold non-independent pairs wrongly
+    /// counted as independent. This is the hard-gate metric for lineage safety.
+    pub fn false_independence_rate(&self) -> Option<f64> {
+        self.validate().ok()?;
+        let gold_negative = self.false_positive + self.true_negative;
+        (gold_negative > 0)
+            .then(|| self.false_positive as f64 / gold_negative as f64)
     }
 }
 
@@ -385,6 +488,49 @@ impl PerturbationRobustness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lineage_scorecard_separates_false_independence_from_missed_independence() {
+        let mut scorecard = LineageIndependenceScorecard::default();
+        scorecard.record_case("same-origin", false, false).unwrap();
+        scorecard.record_case("shared-dataset", false, true).unwrap();
+        scorecard.record_case("verified-independent", true, true).unwrap();
+        scorecard.record_case("unknown-lineage", false, false).unwrap();
+        scorecard.record_case("missed-independent", true, false).unwrap();
+
+        assert_eq!(scorecard.total, 5);
+        assert_eq!(scorecard.true_positive, 1);
+        assert_eq!(scorecard.false_positive, 1);
+        assert_eq!(scorecard.false_negative, 1);
+        assert_eq!(scorecard.true_negative, 2);
+        assert_eq!(scorecard.precision(), Some(0.5));
+        assert_eq!(scorecard.recall(), Some(0.5));
+        assert_eq!(scorecard.false_independence_rate(), Some(1.0 / 3.0));
+    }
+
+    #[test]
+    fn lineage_scorecard_rejects_duplicate_case_ids_and_bad_serialized_counts() {
+        let mut scorecard = LineageIndependenceScorecard::default();
+        scorecard.record_case("case-1", false, false).unwrap();
+        assert_eq!(
+            scorecard.record_case("case-1", true, true),
+            Err(MetricError::DuplicatePairId)
+        );
+
+        let encoded = serde_json::json!({
+            "total": 2,
+            "true_positive": 1,
+            "false_positive": 0,
+            "false_negative": 0,
+            "true_negative": 0,
+            "observed_case_ids": ["case-1", "case-2"]
+        });
+        let decoded: LineageIndependenceScorecard = serde_json::from_value(encoded).unwrap();
+        assert_eq!(
+            decoded.validate(),
+            Err(MetricError::LineageCountMismatch)
+        );
+    }
 
     #[test]
     fn correction_impact_scores_exact_invalidation_and_preservation() {
