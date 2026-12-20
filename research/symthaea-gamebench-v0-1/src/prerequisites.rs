@@ -451,7 +451,10 @@ mod tests {
             3,
             1,
             Vec::new(),
-            Vec::new(),
+            vec![KeySpec {
+                id: 0,
+                position: Position::new(3, 0),
+            }],
             vec![DoorSpec {
                 id: 0,
                 position: Position::new(1, 0),
