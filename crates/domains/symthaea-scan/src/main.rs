@@ -18,10 +18,10 @@ use tokio_tungstenite::accept_async;
 
 const WS_PORT: u16 = 7799;
 const BANNER: &str = r#"
-  ╔══════════════════════════════════════════╗
-  ║   Sovereign Scan — NixOS Migration Aid   ║
-  ║   install.nixforhumanity.org             ║
-  ╚══════════════════════════════════════════╝
+  ╔══════════════════════════════════════════════════╗
+  ║   Sovereign Scan — NixOS Migration Aid          ║
+  ║   Local source build · no public portal configured ║
+  ╚══════════════════════════════════════════════════╝
 "#;
 
 #[tokio::main]
@@ -35,7 +35,7 @@ async fn main() {
         eprintln!("  sovereign-scan --pretty   Scan system, print human-readable summary");
         eprintln!("  sovereign-scan --serve    Scan system, serve results via WebSocket");
         eprintln!("                            (requires a token; printed on startup)");
-        eprintln!("                            (browser at install.nixforhumanity.org connects)");
+        eprintln!("                            (no public browser portal is currently configured)");
         eprintln!("  sovereign-scan --serve --token <token>   Use a fixed token (advanced)");
         eprintln!();
         eprintln!("The scanner detects installed apps from winget, brew, dpkg, pacman,");
@@ -169,7 +169,8 @@ async fn serve_websocket(result: scanner::ScanResult, token: String) {
     eprintln!();
     eprintln!("WebSocket server listening on ws://127.0.0.1:{WS_PORT}");
     eprintln!("  Auth token: {token}");
-    eprintln!("Open install.nixforhumanity.org in your browser — it will auto-connect.");
+    eprintln!("Browser pairing is disabled until a trusted .io portal is deployed.");
+    eprintln!("Do not enter this token into a page on a former or unverified domain.");
     eprintln!();
     eprintln!("Press Ctrl+C to stop.");
 
