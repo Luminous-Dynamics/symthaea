@@ -121,8 +121,8 @@ Targets:
 Test publisher families, syndication, mirrors, common authorship, shared datasets, press-release rewrites, and unknown origin.
 
 Targets:
-- Zero false-independence classifications on sealed deterministic fixtures.
-- Unknown lineage remains unknown.
+- Zero false-independence classifications on sealed known-dependent fixtures.
+- Zero independence promotions when gold lineage is UNKNOWN; report this separately as unknown-lineage promotion rate rather than relabeling unknown gold as dependent.
 - Distinct publisher labels are not automatically treated as statistically independent.
 
 ### D. Corrections, retractions, and replay
