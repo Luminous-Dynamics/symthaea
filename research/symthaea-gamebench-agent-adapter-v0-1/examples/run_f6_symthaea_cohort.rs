@@ -1,7 +1,9 @@
 use std::error::Error;
 
 use ed25519_dalek::SigningKey;
-use symthaea_gamebench_agent_adapter::SymthaeaF6Candidate;
+use symthaea_gamebench_agent_adapter::{
+    SymthaeaF6Candidate, SymthaeaF6ReadoutPolicy,
+};
 use symthaea_gamebench_f6_receipts::f6_runner::{
     F6InterventionRouteCandidate, F6NoExperimentCandidate, F6RandomLegalCandidate,
     evaluate_f6_candidate_episode,
@@ -59,6 +61,41 @@ fn main() -> Result<(), Box<dyn Error>> {
             &symthaea_result,
             cognitive_cycles,
             &probe_sources,
+        );
+
+        let ablation_policy = SymthaeaF6ReadoutPolicy {
+            minimum_exploration_urge: f32::MAX,
+            explore_hint_triggers_intervention: false,
+            seek_input_triggers_intervention: false,
+            surprise_triggers_intervention: false,
+            untrusted_prediction_triggers_intervention: false,
+        };
+        let mut ablated_symthaea = SymthaeaF6Candidate::with_policy(
+            format!("symthaea-gamebench-f6-ablation-v0-1:{item_id}"),
+            ablation_policy,
+        )?;
+        let ablated_result = evaluate_f6_candidate_episode(
+            &audited,
+            item_id,
+            &mut ablated_symthaea,
+            F6_ENVIRONMENT_REVISION,
+            &format!("run:symthaea-ablated:{item_id}"),
+            key_for(item_id, "symthaea-ablated"),
+        )?;
+        let ablated_cycles = ablated_symthaea.traces().len();
+        let ablated_probes = ablated_symthaea
+            .traces()
+            .iter()
+            .filter(|trace| trace.emitted_action == symthaea_gamebench::HiddenAction::UseSwitch)
+            .map(|trace| trace.adapter_action_source.as_str())
+            .collect::<Vec<_>>()
+            .join("|");
+        print_result(
+            "symthaea_cognitive_signals_ablated",
+            item_id,
+            &ablated_result,
+            ablated_cycles,
+            &ablated_probes,
         );
 
         let mut route = F6InterventionRouteCandidate::default();
