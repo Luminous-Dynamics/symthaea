@@ -174,7 +174,9 @@ Extend the AIRROAD contract to cover propulsion-source, DC bus, storage, cooling
 - Missing, duplicate, stale or mismatched source capability remains UNKNOWN/non-pass.
 - Adverse mission cases preserve declared protected reserves or explicitly report infeasibility.
 - Compare model residuals against held-out bench data over temperature, load, state-of-charge and ageing conditions.
-- Do not infer cell/pack safety or aircraft airworthiness from adapter arithmetic tests.
+- Build a requirement-to-source mapping for applicable electrical-load and power-source-capacity analysis standards. FAA's 2026 Part 23 MOC notice lists ASTM F2490-20 with FAA changes for cited Part 23 amendments; preserve each change and applicability limit in a project-specific standards applicability record.
+- Include the F2490-20 concerns relevant to the declared architecture (criticality-based worst-case assumptions, system safety assessment, lithium-ion battery data and continued-airworthiness instructions) in the benchmark manifest where applicable.
+- Do not infer cell/pack safety or aircraft airworthiness from adapter arithmetic tests. The FAA notice is a scoped MOC reference, not blanket approval for all aircraft or pack designs.
 
 ### AC-MFG — manufacturing and inspection
 
