@@ -368,7 +368,7 @@ fn evaluate_state(
         }
         let offer = arr(&bundle["action_offers"], "action_offers")?
             .iter()
-            .find(|o| o["action_id"] == action)
+            .find(|o| o["action_id"].as_str() == Some(action.as_str()))
             .ok_or_else(|| err(format!("missing action offer {action}")))?;
         let enabled = offer
             .get("enabled_only_after")
@@ -393,7 +393,7 @@ fn evaluate_state(
         .iter()
         .filter(|candidate| {
             !tied.iter().any(|other| {
-                !std::ptr::eq(*candidate, *other)
+                candidate.action.as_deref() != other.action.as_deref()
                     && dominates(&other.worst_cost, &candidate.worst_cost)
             })
         })
