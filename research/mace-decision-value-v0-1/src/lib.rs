@@ -1300,3 +1300,7 @@ mod tests {
         assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::InvalidStrategyNoteUse));
     }
 }
+
+
+/// Paired counterfactual evaluation of decision-critical memory use.
+pub mod decision_critical;
