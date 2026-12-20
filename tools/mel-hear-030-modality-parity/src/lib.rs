@@ -437,11 +437,11 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         base_report,
         modality_arms,
         contrasts: ModalityContrasts {
-            symbolic_text_increment: correctness_delta(text_correct, no_evidence_correct)?,
-            acoustic_increment: correctness_delta(raw_correct, no_evidence_correct)?,
-            yoking_penalty: correctness_delta(text_correct, yoked_correct)?,
-            fusion_increment: correctness_delta(fusion_correct, raw_correct)?,
-            text_vs_oracle: correctness_delta(text_correct, oracle_correct)?,
+            symbolic_text_increment: correctness_delta(text_correct, no_evidence_correct)?
+            acoustic_increment: correctness_delta(raw_correct, no_evidence_correct)?
+            yoking_penalty: correctness_delta(text_correct, yoked_correct)?
+            fusion_increment: correctness_delta(fusion_correct, raw_correct)?
+            text_vs_oracle: correctness_delta(text_correct, oracle_correct)?
         },
         claim_boundary: "diagnostic sidecar only; text-only is symbolic reasoning, not acoustic perception; no population inference or SOTA claim".to_owned(),
     })
