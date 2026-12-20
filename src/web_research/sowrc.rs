@@ -239,7 +239,10 @@ impl std::fmt::Display for SowrcError {
                 )
             }
             Self::InvalidCalibrationProtocolDigest => {
-                write!(formatter, "calibration protocol manifest SHA-256 is invalid")
+                write!(
+                    formatter,
+                    "calibration protocol manifest SHA-256 is invalid"
+                )
             }
             Self::InvalidDesignManifest => {
                 write!(formatter, "design manifest reference must not be empty")
@@ -934,7 +937,9 @@ mod tests {
         assert!(nontrivial_probability > 0.0);
         assert!(
             failure_probability <= per_threshold_delta + 1e-12,
-"Markov/adaptive-audit failure probability {} exceeded {}", failure_probability, per_threshold_delta
+"Markov/adaptive-audit failure probability {} exceeded {}",
+            failure_probability,
+            per_threshold_delta
         );
     }
 
@@ -1202,7 +1207,9 @@ mod tests {
         assert!(saw_nontrivial_bound);
         assert!(
             failure_probability <= per_threshold_delta + 1e-12,
-"exact Bernoulli audit-mask failure probability {} exceeded {}", failure_probability, per_threshold_delta
+"exact Bernoulli audit-mask failure probability {} exceeded {}",
+            failure_probability,
+            per_threshold_delta
         );
     }
 }
