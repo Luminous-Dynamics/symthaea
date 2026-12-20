@@ -1,0 +1,26 @@
+name: MACE Cross-Attempt Transfer
+on:
+  pull_request:
+    paths:
+      - "research/mace-stream-stability-v0-1/src/cross_attempt.rs"
+      - "research/mace-stream-stability-v0-1/src/lib.rs"
+      - "data/schemas/mace_cross_attempt_v1.schema.json"
+      - "docs/research/MACE_CROSS_ATTEMPT_TRANSFER_V0_1.md"
+      - ".github/workflows/mace-cross-attempt-transfer.yml"
+  push:
+    branches:
+      - "research/mace-cross-attempt-transfer-v0-1"
+jobs:
+  cross-attempt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Parse cross-attempt evaluator
+        run: rustfmt --edition 2024 --emit stdout research/mace-stream-stability-v0-1/src/cross_attempt.rs >/dev/null
+      - name: Test standalone evaluator workspace
+        run: cargo test --manifest-path research/mace-stream-stability-v0-1/Cargo.toml
+      - name: Strict Clippy
+        run: cargo clippy --manifest-path research/mace-stream-stability-v0-1/Cargo.toml --all-targets -- -D warnings
+      - name: Parse cross-attempt schema
+        run: python3 -m json.tool data/schemas/mace_cross_attempt_v1.schema.json >/dev/null

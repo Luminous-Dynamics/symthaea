@@ -1183,3 +1183,6 @@ mod tests {
         assert_eq!(stable.irrelevant_memory_uses, 2);
     }
 }
+
+/// Repeated-attempt memory transfer analysis; distinct from stream stability.
+pub mod cross_attempt;
