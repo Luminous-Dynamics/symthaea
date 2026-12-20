@@ -12,9 +12,8 @@ use symthaea_gamebench::{
     Action, HiddenAction, HiddenMechanicsError, HiddenMechanicsGame, SwitchEffect, TerminalStatus,
 };
 use symthaea_gamebench_f6_transition_adapter::{
-    F6AdapterError, F6_EAST_OUTCOME_ID, F6_INTERVENTION_COST_UNITS, F6_NORTH_OUTCOME_ID,
-    F6_SWITCH_ACTION_ID, F6_SWITCH_INTERVENTION_ID, f6_observation_digest,
-    receipt_from_f6_evidence,
+    F6_EAST_OUTCOME_ID, F6_INTERVENTION_COST_UNITS, F6_NORTH_OUTCOME_ID, F6_SWITCH_ACTION_ID,
+    F6_SWITCH_INTERVENTION_ID, F6AdapterError, f6_observation_digest, receipt_from_f6_evidence,
 };
 use symthaea_gamebench_transition_bridge::{
     EpisodeProgress, InterventionContract, InterventionForecast, OutcomeProbability,
@@ -280,13 +279,8 @@ fn run_episode(
         };
 
         let evidence = game.step_with_evidence(HiddenAction::UseSwitch)?;
-        let application = receipt_from_f6_evidence(
-            &contract,
-            &progress,
-            &invocation_id,
-            &forecast,
-            &evidence,
-        )?;
+        let application =
+            receipt_from_f6_evidence(&contract, &progress, &invocation_id, &forecast, &evidence)?;
         receipt_accepted = true;
         outcome = Some(if evidence.after.north_gate_open {
             F6_NORTH_OUTCOME_ID
@@ -366,10 +360,7 @@ fn aggregate_arm(arm: CandidateArm, episodes: &[EpisodeResult]) -> ArmMetrics {
         .iter()
         .filter_map(|row| row.forecast_brier_score)
         .collect();
-    let total_intervention_cost_units = rows
-        .iter()
-        .map(|row| row.intervention_cost_units)
-        .sum();
+    let total_intervention_cost_units = rows.iter().map(|row| row.intervention_cost_units).sum();
     let action_sum: u64 = rows.iter().map(|row| u64::from(row.actions_used)).sum();
     let episodes_count = rows.len();
 
@@ -407,9 +398,11 @@ fn has_common_optimal_action(action_sets: &[&[Action]]) -> bool {
     let Some(first) = action_sets.first() else {
         return false;
     };
-    first
-        .iter()
-        .any(|candidate| action_sets[1..].iter().all(|actions| actions.contains(candidate)))
+    first.iter().any(|candidate| {
+        action_sets[1..]
+            .iter()
+            .all(|actions| actions.contains(candidate))
+    })
 }
 
 fn binary_entropy_bits(probability: f64) -> f64 {
@@ -438,7 +431,11 @@ fn splitmix64(value: u64) -> u64 {
 }
 
 fn opaque_episode_id(arm: CandidateArm, candidate_seed: u64, hidden_rule: &str) -> String {
-    let hidden_tag = if hidden_rule == "north-rule" { 0xA11CEu64 } else { 0xE45E };
+    let hidden_tag = if hidden_rule == "north-rule" {
+        0xA11CEu64
+    } else {
+        0xE45E
+    };
     format!(
         "f6-{:016x}",
         splitmix64(candidate_seed ^ hidden_tag ^ u64::from(arm as u8))
@@ -520,7 +517,11 @@ mod tests {
     fn no_probe_policies_fail_without_gate_evidence() {
         let report = run_paired_pilot(&DEFAULT_PAIRED_SEEDS).expect("paired pilot");
         for arm in [CandidateArm::NoProbeNorth, CandidateArm::NoProbeEast] {
-            let metrics = report.metrics.iter().find(|metrics| metrics.arm == arm).unwrap();
+            let metrics = report
+                .metrics
+                .iter()
+                .find(|metrics| metrics.arm == arm)
+                .unwrap();
             assert_eq!(metrics.successes, 0);
             assert_eq!(metrics.intervention_episodes, 0);
             assert_eq!(metrics.accepted_receipts, 0);
@@ -531,7 +532,11 @@ mod tests {
     fn entropy_and_decision_sensitive_arms_succeed_on_both_hidden_rules() {
         let report = run_paired_pilot(&DEFAULT_PAIRED_SEEDS).expect("paired pilot");
         for arm in [CandidateArm::EntropyGreedy, CandidateArm::DecisionSensitive] {
-            let metrics = report.metrics.iter().find(|metrics| metrics.arm == arm).unwrap();
+            let metrics = report
+                .metrics
+                .iter()
+                .find(|metrics| metrics.arm == arm)
+                .unwrap();
             assert_eq!(metrics.episodes, 32);
             assert_eq!(metrics.successes, 32);
             assert_eq!(metrics.receipt_acceptance_rate, Some(1.0));
@@ -550,9 +555,7 @@ mod tests {
             .unwrap();
         assert_eq!(metrics.successes, 32);
         assert_eq!(metrics.success_rate, 1.0);
-        assert!(
-            (metrics.mean_forecast_brier_on_interventions.unwrap() - 0.9802).abs() < 1.0e-12
-        );
+        assert!((metrics.mean_forecast_brier_on_interventions.unwrap() - 0.9802).abs() < 1.0e-12);
     }
 
     #[test]
