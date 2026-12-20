@@ -971,7 +971,7 @@ mod tests {
                         StreamPhaseV1::Interrupted => stable_delta - 0.10,
                         StreamPhaseV1::Recovery => stable_delta - 0.02,
                     };
-                    let control_utility = 0.5;
+                    let control_utility: f64 = 0.5;
                     let memory_utility = (control_utility + delta).clamp(0.0, 1.0);
                     let memory_order = ((scenario + seed + (*phase as usize)) % 2) as u8;
                     result.push(observation(
@@ -1120,7 +1120,6 @@ mod tests {
         );
     }
 
-    #[test]
     #[test]
     fn pair_block_identifiers_cannot_be_reused_across_cells() {
         let cfg = config();
