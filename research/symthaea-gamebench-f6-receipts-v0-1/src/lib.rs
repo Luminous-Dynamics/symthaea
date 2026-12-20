@@ -403,13 +403,13 @@ pub fn verify_f6_chain(
             .checked_add(1)
             .ok_or(F6ReceiptError::SequenceExhausted)?;
     }
-    if let Some(expected_count) = context.expected_event_count {
-        if events.len() != expected_count {
-            return Err(F6ReceiptError::EventCountMismatch {
-                expected: expected_count,
-                actual: events.len(),
-            });
-        }
+    if let Some(expected_count) = context.expected_event_count
+        && events.len() != expected_count
+    {
+        return Err(F6ReceiptError::EventCountMismatch {
+            expected: expected_count,
+            actual: events.len(),
+        });
     }
     if context
         .expected_final_event_hash
