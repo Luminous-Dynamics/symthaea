@@ -217,6 +217,7 @@ pub enum SourceExtractionValidationError {
     ReceiptNotFetched,
     ReceiptIdentityMismatch,
     MissingOrMalformedRawResponseDigest,
+    SourceRecordIdentityMismatch,
     NormalizedBodyDigestMismatch,
     InvalidClaimSpan,
 }
@@ -265,6 +266,16 @@ impl SourceExtractionRecord {
             != source_extraction_sha256(self.normalized_body_text.as_bytes())
         {
             return Err(SourceExtractionValidationError::NormalizedBodyDigestMismatch);
+        }
+
+        let expected_source_record_id = format!(
+            "q{}-s{}-{}",
+            self.query_rank,
+            self.source_rank,
+            &self.normalized_body_text_sha256[..16]
+        );
+        if self.source_record_id != expected_source_record_id {
+            return Err(SourceExtractionValidationError::SourceRecordIdentityMismatch);
         }
 
         for span in &self.claim_spans {
