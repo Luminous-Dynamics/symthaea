@@ -1,0 +1,21 @@
+name: MACE AMemGym Rust Sidecar
+on:
+  pull_request:
+    paths:
+      - "integrations/amemgym/sidecar-rs/**"
+      - ".github/workflows/mace-amemgym-rust-sidecar.yml"
+  push:
+    branches:
+      - "research/mace-amemgym-rust-sidecar-v0-1"
+jobs:
+  sidecar-protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Parse source
+        run: rustfmt --edition 2024 --emit stdout integrations/amemgym/sidecar-rs/src/lib.rs >/dev/null
+      - name: Test sidecar protocol
+        run: cargo test --manifest-path integrations/amemgym/sidecar-rs/Cargo.toml
+      - name: Strict Clippy
+        run: cargo clippy --manifest-path integrations/amemgym/sidecar-rs/Cargo.toml --all-targets -- -D warnings
