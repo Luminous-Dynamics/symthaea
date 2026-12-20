@@ -13,6 +13,11 @@ cargo test --manifest-path tools/aero-commons-evidence/Cargo.toml
 cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
   --schema schemas/aero-commons/evidence-record-0.1.schema.json \
   --fixtures schemas/aero-commons/fixtures
+
+# For one connected bundle of positive-named records:
+cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
+  --schema schemas/aero-commons/evidence-record-0.1.schema.json \
+  --bundle path/to/evidence-bundle
 ```
 
 The CLI prints a JSON report and exits:
@@ -31,9 +36,15 @@ The schema is compiled offline. External `$ref`, `$dynamicRef` and `$recursiveRe
 5. Schema validation of each positive and negative fixture.
 6. Initial semantic checks:
    - `supported` assertions require verified evidence and at least one artifact;
+   - every record with `verification.state=verified` must have a matching domain-separated payload digest;
    - `regulatory_approval` claim level requires an `external_approval` record;
-   - `external_approval` requires the regulatory-authority type, regulatory claim level, verified artifact integrity and the original approval artifact;
-   - supported and external-approval records must have a matching domain-separated payload digest.
+   - `external_approval` requires the regulatory-authority type, regulatory claim level, verified artifact integrity and the original approval artifact.
+7. Bundle mode (`--bundle DIRECTORY`) additionally:
+   - accepts only positive-named JSON records;
+   - requires dependencies of supported claims and external-approval records to be present in the same supplied bundle;
+   - compares every `required_digest` with the referenced record's canonical payload digest;
+   - requires dependency evidence to be verified and, when the dependency itself has a claim status, supported;
+   - rejects duplicate dependency edges and dependency cycles.
 
 ## Digest contract
 
@@ -59,4 +70,4 @@ Fixture names encode expected outcomes:
 - `evidence-record-positive*.json` must validate;
 - `evidence-record-negative*.json` must not validate.
 
-All repository fixtures are synthetic. They must never be presented as measurements or aircraft test results.
+All repository fixtures are synthetic. They must never be presented as measurements or aircraft test results. Bundle mode validates only the records supplied; it does not prove that the bundle is complete relative to an external aircraft configuration, technical baseline, or regulatory dossier.
