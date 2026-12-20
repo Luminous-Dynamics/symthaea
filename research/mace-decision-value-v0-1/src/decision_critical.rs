@@ -79,6 +79,9 @@ pub struct DecisionCriticalObservationV1 {
     pub randomization_receipt_sha256: String,
     pub task_spec_sha256: String,
     pub history_trajectory_sha256: String,
+    /// Commitment to all earlier-history material except the registered critical fact.
+    /// Must be identical across A/B; this isolates the counterfactual intervention.
+    pub invariant_history_projection_sha256: String,
     /// Identical in A and B although their earlier histories differ.
     pub current_observation_sha256: String,
     pub allowed_action_set_sha256: String,
@@ -310,6 +313,7 @@ fn validate_observation(
         row.randomization_receipt_sha256.as_str(),
         row.task_spec_sha256.as_str(),
         row.history_trajectory_sha256.as_str(),
+        row.invariant_history_projection_sha256.as_str(),
         row.current_observation_sha256.as_str(),
         row.allowed_action_set_sha256.as_str(),
         row.agent_artifact_sha256.as_str(),
@@ -384,6 +388,7 @@ fn arm_identity_matches(
         && left.randomization_receipt_sha256 == right.randomization_receipt_sha256
         && left.task_spec_sha256 == right.task_spec_sha256
         && left.history_trajectory_sha256 == right.history_trajectory_sha256
+        && left.invariant_history_projection_sha256 == right.invariant_history_projection_sha256
         && left.current_observation_sha256 == right.current_observation_sha256
         && left.allowed_action_set_sha256 == right.allowed_action_set_sha256
         && left.allowed_action_ids == right.allowed_action_ids
@@ -614,6 +619,7 @@ pub fn analyze_decision_critical_v1(
             || reference_a.counterfactual_pair_id != reference_b.counterfactual_pair_id
             || reference_a.assignment_manifest_sha256 != reference_b.assignment_manifest_sha256
             || reference_a.task_spec_sha256 != reference_b.task_spec_sha256
+            || reference_a.invariant_history_projection_sha256 != reference_b.invariant_history_projection_sha256
             || reference_a.current_observation_sha256 != reference_b.current_observation_sha256
             || reference_a.allowed_action_set_sha256 != reference_b.allowed_action_set_sha256
             || reference_a.allowed_action_ids != reference_b.allowed_action_ids
@@ -949,6 +955,7 @@ mod tests {
             randomization_receipt_sha256: digest(&format!("random-{task}-{seed}-{variant:?}")),
             task_spec_sha256: digest(&format!("task-spec-{task}")),
             history_trajectory_sha256: digest(&format!("history-{task}-{seed}-{variant:?}")),
+            invariant_history_projection_sha256: digest(&format!("invariant-history-{task}-{seed}")),
             current_observation_sha256: digest(&format!("same-current-observation-{task}")),
             allowed_action_set_sha256: action_digest,
             allowed_action_ids: actions,
@@ -1043,6 +1050,20 @@ mod tests {
             })
             .unwrap();
         row.current_observation_sha256 = digest("changed-current-observation");
+        assert_eq!(
+            analyze_decision_critical_v1(&config(), &rows),
+            Err(DecisionCriticalRejectV1::CounterfactualPairNotDiscriminative)
+        );
+    }
+
+    #[test]
+    fn invariant_history_projection_must_match_across_pair_variants() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| {
+            row.pair_variant == PairVariantV1::B
+                && row.arm == CriticalMemoryArmV1::FullHistory
+        }).unwrap();
+        row.invariant_history_projection_sha256 = digest("changed-noncritical-history");
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
             Err(DecisionCriticalRejectV1::CounterfactualPairNotDiscriminative)
