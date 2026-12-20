@@ -6,7 +6,7 @@
 //! manifests; independent benchmark governance remains a separate requirement.
 
 use crate::metrics::{
-    ArtifactIntegrityScorecard, CostEfficiencyComparison, CorrectionImpactScore,
+    ArtifactIntegrityScorecard, CorrectionImpactScore,
     GoldLineageStatus, LineageIndependenceScorecard, MetricError, OracleEvidenceDecomposition,
     OracleEvidenceTask, PerturbationRobustness, RelationClassScore,
     RelationConfusionMatrix, score_correction_impact, EVALUATED_RELATIONS,
@@ -180,10 +180,6 @@ pub struct RerBenchRunInput {
     pub correction_observations: Vec<CorrectionObservation>,
     #[serde(default)]
     pub artifact_integrity_observations: Vec<ArtifactIntegrityObservation>,
-    #[serde(default)]
-    pub paired_baseline: Option<CandidateDescriptor>,
-    #[serde(default)]
-    pub paired_cost_comparison: Option<CostEfficiencyComparison>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,8 +191,6 @@ pub enum RunError {
     DatasetManifestMismatch,
     TrustedManifestMismatch,
     BudgetManifestMismatch,
-    MissingBaselineDescriptor,
-    UnexpectedBaselineDescriptor,
     InvalidTaskSet,
     DuplicateTaskId,
     UnknownTaskId,
@@ -260,16 +254,6 @@ pub struct OracleEvidenceTrackReport {
     pub oracle_accuracy_gain: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CostEfficiencyTrackReport {
-    pub comparison: CostEfficiencyComparison,
-    pub baseline_cost_per_verified_correct: Option<f64>,
-    pub candidate_cost_per_verified_correct: Option<f64>,
-    pub savings_fraction: Option<f64>,
-    pub candidate_quality_noninferior: bool,
-    pub qualifies_for_25pct_saving: bool,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DatasetManifestTrust {
@@ -286,7 +270,6 @@ pub struct RunScoreReport {
     pub schema_version: String,
     pub run_id: String,
     pub candidate: CandidateDescriptor,
-    pub paired_baseline: Option<CandidateDescriptor>,
     pub input_sha256: String,
     pub dataset_manifest_sha256: String,
     pub dataset_manifest_trust: DatasetManifestTrust,
@@ -298,7 +281,6 @@ pub struct RunScoreReport {
     pub oracle_evidence: Option<OracleEvidenceTrackReport>,
     pub corrections: BTreeMap<String, CorrectionImpactScore>,
     pub artifact_integrity: BTreeMap<ArtifactLayer, ArtifactIntegrityScorecard>,
-    pub cost_efficiency: Option<CostEfficiencyTrackReport>,
 }
 
 /// Deterministic receipt. report_sha256 commits to compact JSON bytes of the
@@ -477,25 +459,6 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
     }
     if digest_json(&input.dataset_manifest)? != input.dataset_manifest_sha256 {
         return Err(RunError::DatasetManifestMismatch);
-    }
-
-    match (&input.paired_baseline, &input.paired_cost_comparison) {
-        (None, Some(_)) => return Err(RunError::MissingBaselineDescriptor),
-        (Some(_), None) => return Err(RunError::UnexpectedBaselineDescriptor),
-        (Some(baseline), Some(comparison)) => {
-            validate_candidate_descriptor(baseline)?;
-            if baseline.candidate_id == input.candidate.candidate_id {
-                return Err(RunError::InvalidTaskSet);
-            }
-            if baseline.budget_profile_sha256 != input.candidate.budget_profile_sha256
-                || comparison.baseline_budget_profile_sha256 != baseline.budget_profile_sha256
-                || comparison.candidate_budget_profile_sha256
-                    != input.candidate.budget_profile_sha256
-            {
-                return Err(RunError::BudgetManifestMismatch);
-            }
-        }
-        (None, None) => {}
     }
 
     let manifest_tasks = input
@@ -727,22 +690,12 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
         return Err(RunError::InvalidArtifactIntegrityObservation);
     }
 
-    if let Some(comparison) = &input.paired_cost_comparison {
-        comparison.validate()?;
-        if comparison.baseline_task_ids != task_ids
-            || comparison.candidate_task_ids != task_ids
-        {
-            return Err(RunError::InvalidTaskSet);
-        }
-    }
-
     if relation_gold.is_empty()
         && lineage_gold.is_empty()
         && evidence_order_gold.is_empty()
         && oracle_evidence_gold.is_empty()
         && correction_gold.is_empty()
         && gold_integrity.is_empty()
-        && input.paired_cost_comparison.is_none()
     {
         return Err(RunError::NoScoredTracks);
     }
@@ -934,25 +887,11 @@ fn evaluate_run_inner(
         corrections.insert(observation.case_id.clone(), score);
     }
 
-    let cost_efficiency = input.paired_cost_comparison.map(|comparison| {
-        CostEfficiencyTrackReport {
-            baseline_cost_per_verified_correct: comparison
-                .baseline_cost_per_verified_correct(),
-            candidate_cost_per_verified_correct: comparison
-                .candidate_cost_per_verified_correct(),
-            savings_fraction: comparison.savings_fraction(),
-            candidate_quality_noninferior: comparison.candidate_quality_noninferior(),
-            qualifies_for_25pct_saving: comparison.qualifies_for_25pct_saving(),
-            comparison,
-        }
-    });
-
     let budget_profile_sha256 = input.candidate.budget_profile_sha256.clone();
     let report = RunScoreReport {
         schema_version: SCORE_SCHEMA_VERSION.to_owned(),
         run_id: input.run_id,
         candidate: input.candidate,
-        paired_baseline: input.paired_baseline,
         input_sha256: sha256_hex(input_bytes),
         dataset_manifest_sha256: input.dataset_manifest_sha256,
         dataset_manifest_trust,
@@ -964,7 +903,6 @@ fn evaluate_run_inner(
         oracle_evidence,
         corrections,
         artifact_integrity,
-        cost_efficiency,
     };
     let report_bytes = serde_json::to_vec(&report)
         .map_err(|error| RunError::InvalidJson(error.to_string()))?;
@@ -1116,8 +1054,6 @@ mod tests {
                     candidate_claimed_integrity_valid: true,
                 },
             ],
-            paired_baseline: None,
-            paired_cost_comparison: None,
         }
     }
 
@@ -1317,66 +1253,6 @@ mod tests {
         input.relation_observations[0].task_id = "task-outside".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(evaluate_run(&bytes), Err(RunError::UnknownTaskId));
-    }
-
-    #[test]
-    fn paired_cost_track_uses_exact_tasks_and_the_run_budget_profile() {
-        let mut input = example_input();
-        let task_ids = BTreeSet::from(["task-1".to_owned(), "task-2".to_owned()]);
-        let budget_hash = input.candidate.budget_profile_sha256.clone();
-        let mut baseline = input.candidate.clone();
-        baseline.candidate_id = "baseline-test".to_owned();
-        baseline.agent_version = "baseline-0.1".to_owned();
-        baseline.model_id = "baseline-model".to_owned();
-        baseline.model_version = "baseline-model-1".to_owned();
-        input.paired_baseline = Some(baseline);
-        input.paired_cost_comparison = Some(CostEfficiencyComparison {
-            matched_task_count: 2,
-            baseline_task_ids: task_ids.clone(),
-            candidate_task_ids: task_ids,
-            baseline_budget_profile_sha256: budget_hash.clone(),
-            candidate_budget_profile_sha256: budget_hash,
-            baseline_verified_correct_task_ids: BTreeSet::from(["task-1".to_owned()]),
-            candidate_verified_correct_task_ids: BTreeSet::from(["task-1".to_owned()]),
-            baseline_total_cost_microusd: 1_000_000,
-            candidate_total_cost_microusd: 750_000,
-            baseline_verified_correct: 1,
-            candidate_verified_correct: 1,
-        });
-
-        let bytes = serde_json::to_vec(&input).unwrap();
-        let score = evaluate_run(&bytes).unwrap();
-        let cost = score.report.cost_efficiency.as_ref().unwrap();
-        assert!(cost.candidate_quality_noninferior);
-        assert!(cost.qualifies_for_25pct_saving);
-        assert_eq!(cost.savings_fraction, Some(0.25));
-
-        let mut missing_baseline = input.clone();
-        missing_baseline.paired_baseline = None;
-        let bytes = serde_json::to_vec(&missing_baseline).unwrap();
-        assert_eq!(
-            evaluate_run(&bytes),
-            Err(RunError::MissingBaselineDescriptor)
-        );
-
-        let mut unexpected_baseline = input.clone();
-        unexpected_baseline.paired_cost_comparison = None;
-        let bytes = serde_json::to_vec(&unexpected_baseline).unwrap();
-        assert_eq!(
-            evaluate_run(&bytes),
-            Err(RunError::UnexpectedBaselineDescriptor)
-        );
-
-        let mut mismatched = input;
-        let other_budget_hash = "a".repeat(64);
-        let cost = mismatched.paired_cost_comparison.as_mut().unwrap();
-        cost.baseline_budget_profile_sha256 = other_budget_hash.clone();
-        cost.candidate_budget_profile_sha256 = other_budget_hash;
-        let bytes = serde_json::to_vec(&mismatched).unwrap();
-        assert_eq!(
-            evaluate_run(&bytes),
-            Err(RunError::BudgetManifestMismatch)
-        );
     }
 
     #[test]
