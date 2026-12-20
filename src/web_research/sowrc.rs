@@ -813,125 +813,133 @@ mod tests {
         cfg.threshold_grid = vec![0.5, 1.0];
         let per_threshold_delta = cfg.delta / cfg.threshold_grid.len() as f64;
 
-        fn enumerate(
-            time: usize,
+        struct EnumerationContext<'a> {
             horizon: usize,
+            config: &'a SowrcConfig,
+            total_probability: f64,
+            failure_probability: f64,
+            nontrivial_probability: f64,
+        }
+
+        #[derive(Clone)]
+        struct EnumerationState {
+            time: usize,
             probability: f64,
             current_risk: f64,
             last_observed_label: Option<bool>,
             accumulated_risk: f64,
-            observations: &mut Vec<SowrcObservation>,
-            config: &SowrcConfig,
-            total_probability: &mut f64,
-            failure_probability: &mut f64,
-            nontrivial_probability: &mut f64,
-        ) {
-            if time == horizon {
-                *total_probability += probability;
-                let report = evaluate_sowrc(observations, config).unwrap();
+            observations: Vec<SowrcObservation>,
+        }
+
+        fn enumerate(state: EnumerationState, context: &mut EnumerationContext<'_>) {
+            if state.time == context.horizon {
+                context.total_probability += state.probability;
+                let report = evaluate_sowrc(&state.observations, context.config).unwrap();
                 let bound = report.threshold_bounds[0].upper_risk_bound;
-                let true_predictable_risk = accumulated_risk / HORIZON as f64;
+                let true_predictable_risk =
+                    state.accumulated_risk / context.horizon as f64;
                 if true_predictable_risk > bound + 1e-12 {
-                    *failure_probability += probability;
+                    context.failure_probability += state.probability;
                 }
                 if bound < 1.0 {
-                    *nontrivial_probability += probability;
+                    context.nontrivial_probability += state.probability;
                 }
                 return;
             }
 
-            let q = match last_observed_label {
+            let q = match state.last_observed_label {
                 None => 0.9,
                 Some(false) => 0.8,
                 Some(true) => 0.95,
             };
+            let sequence_number = state.time;
+            let accumulated_risk = state.accumulated_risk + state.current_risk;
 
             // No label observed: update the Markov belief by one transition.
-            observations.push(SowrcObservation {
-                sequence_number: time,
-                record_id: format!("event-{time}"),
+            let mut no_label_observations = state.observations.clone();
+            no_label_observations.push(SowrcObservation {
+                sequence_number,
+                record_id: format!("event-{sequence_number}"),
                 inclusion_probability: q,
                 label_observed: false,
                 true_label_nonconformity: None,
             });
             enumerate(
-                time + 1,
-                horizon,
-                probability * (1.0 - q),
-                0.2 + 0.6 * current_risk,
-                last_observed_label,
-                accumulated_risk + current_risk,
-                observations,
-                config,
-                total_probability,
-                failure_probability,
-                nontrivial_probability,
+                EnumerationState {
+                    time: sequence_number + 1,
+                    probability: state.probability * (1.0 - q),
+                    current_risk: 0.2 + 0.6 * state.current_risk,
+                    last_observed_label: state.last_observed_label,
+                    accumulated_risk,
+                    observations: no_label_observations,
+                },
+                context,
             );
-            observations.pop();
 
             // Audit observes Y_t=0; the candidate assigns p(0)=0.9 so r=0.1.
-            observations.push(SowrcObservation {
-                sequence_number: time,
-                record_id: format!("event-{time}"),
+            let mut zero_label_observations = state.observations.clone();
+            zero_label_observations.push(SowrcObservation {
+                sequence_number,
+                record_id: format!("event-{sequence_number}"),
                 inclusion_probability: q,
                 label_observed: true,
                 true_label_nonconformity: Some(0.1),
             });
             enumerate(
-                time + 1,
-                horizon,
-                probability * q * (1.0 - current_risk),
-                0.2,
-                Some(false),
-                accumulated_risk + current_risk,
-                observations,
-                config,
-                total_probability,
-                failure_probability,
-                nontrivial_probability,
+                EnumerationState {
+                    time: sequence_number + 1,
+                    probability: state.probability * q * (1.0 - state.current_risk),
+                    current_risk: 0.2,
+                    last_observed_label: Some(false),
+                    accumulated_risk,
+                    observations: zero_label_observations,
+                },
+                context,
             );
-            observations.pop();
 
             // Audit observes Y_t=1; the candidate assigns p(1)=0.1 so r=0.9.
-            observations.push(SowrcObservation {
-                sequence_number: time,
-                record_id: format!("event-{time}"),
+            let mut one_label_observations = state.observations.clone();
+            one_label_observations.push(SowrcObservation {
+                sequence_number,
+                record_id: format!("event-{sequence_number}"),
                 inclusion_probability: q,
                 label_observed: true,
                 true_label_nonconformity: Some(0.9),
             });
             enumerate(
-                time + 1,
-                horizon,
-                probability * q * current_risk,
-                0.8,
-                Some(true),
-                accumulated_risk + current_risk,
-                observations,
-                config,
-                total_probability,
-                failure_probability,
-                nontrivial_probability,
+                EnumerationState {
+                    time: sequence_number + 1,
+                    probability: state.probability * q * state.current_risk,
+                    current_risk: 0.8,
+                    last_observed_label: Some(true),
+                    accumulated_risk,
+                    observations: one_label_observations,
+                },
+                context,
             );
-            observations.pop();
         }
 
-        let mut total_probability = 0.0;
-        let mut failure_probability = 0.0;
-        let mut nontrivial_probability = 0.0;
+        let mut context = EnumerationContext {
+            horizon: HORIZON,
+            config: &cfg,
+            total_probability: 0.0,
+            failure_probability: 0.0,
+            nontrivial_probability: 0.0,
+        };
         enumerate(
-            0,
-            HORIZON,
-            1.0,
-            0.3,
-            None,
-            0.0,
-            &mut Vec::new(),
-            &cfg,
-            &mut total_probability,
-            &mut failure_probability,
-            &mut nontrivial_probability,
+            EnumerationState {
+                time: 0,
+                probability: 1.0,
+                current_risk: 0.3,
+                last_observed_label: None,
+                accumulated_risk: 0.0,
+                observations: Vec::new(),
+            },
+            &mut context,
         );
+        let total_probability = context.total_probability;
+        let failure_probability = context.failure_probability;
+        let nontrivial_probability = context.nontrivial_probability;
 
         assert!((total_probability - 1.0).abs() < 1e-10);
         assert!(nontrivial_probability > 0.0);
@@ -1181,10 +1189,10 @@ mod tests {
         for mask in 0..(1usize << n) {
             let mut ht_loss_total = 0.0_f64;
             let mut mask_probability = 1.0_f64;
-            for index in 0..n {
+            for (index, is_loss) in true_losses.iter().enumerate() {
                 let observed = mask & (1usize << index) != 0;
                 mask_probability *= if observed { q } else { 1.0 - q };
-                if observed && true_losses[index] {
+                if observed && *is_loss {
                     ht_loss_total += 1.0 / q;
                 }
             }
