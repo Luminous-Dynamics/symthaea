@@ -1,0 +1,22 @@
+diff --git a/src/amemgym/assistants/__init__.py b/src/amemgym/assistants/__init__.py
+index 0000000..0000000 100644
+--- a/src/amemgym/assistants/__init__.py
++++ b/src/amemgym/assistants/__init__.py
+@@ -1,6 +1,7 @@
+ from .awi import InContextMemAgent
+ from .native import NaiveAgent
+ from .mem0 import Mem0Agent
+ from .evolvable import EvolvableInContextAgent, EvolvableMem0Agent
++from integrations.amemgym.mace_bridge_agent import MaceAmemGymBridgeAgent
+ import os
+ 
+ from dotenv import load_dotenv
+@@ -33,6 +34,8 @@ def create_agent(agent_config, output_dir, item=None):
+         case "rag-evolve" | "mem0-evolution":
+             local_mem_dir = os.path.join(output_dir, "latest_memories")
+             return EvolvableMem0Agent(agent_config | {"local_mem_dir": local_mem_dir})
++        case "mace-bridge":
++            return MaceAmemGymBridgeAgent(agent_config, output_dir=output_dir)
+         # case "a-mem":
+         #     local_mem_dir = os.path.join(output_dir, "latest_memories")
+         #     return AMemAgent(agent_config | {"local_mem_dir": local_mem_dir})
