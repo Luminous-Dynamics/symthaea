@@ -192,6 +192,15 @@ class MelHear032Tests(unittest.TestCase):
 
     def test_edit_request_digest_mismatch_rejects(self) -> None:
         self.sidecar["edit_operation"]["gain_factor"] = 0.25
+        # Re-seal the outer contract but deliberately leave the inner intent
+        # digest stale, isolating the edit-request binding negative control.
+        self.sidecar["contract_sha256"] = sha256_bytes(
+            canonical_json({
+                key: value
+                for key, value in self.sidecar.items()
+                if key != "contract_sha256"
+            })
+        )
         with self.assertRaisesRegex(ValueError, "edit request digest"):
             audit_sidecar(self.sidecar, self.root)
 
