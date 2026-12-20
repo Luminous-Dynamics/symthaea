@@ -449,7 +449,6 @@ def verify_temporal_contract_switching(
                             bridge_unsafe += 1
                             break
 
-
             route_sha = canonical_digest({
                 "source": source_id, "target": target_id,
                 "source_state": state, "target_state": target_state,
