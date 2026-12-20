@@ -1,0 +1,68 @@
+name: MEL HEAR-030 modality parity sidecar
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - research/mel-hear-009-perception-reasoning-gap-v0-20261128
+    paths:
+      - "tools/mel-hear-030-modality-parity/**"
+      - "benchmarks/mel/schemas/mel-hear-030-modality-parity-sidecar-v0.schema.json"
+      - "benchmarks/mel/registry/mel-hear-030-modality-parity-synthetic-v0.json"
+      - ".github/workflows/mel-hear-030-modality-parity.yml"
+  push:
+    branches:
+      - research/mel-hear-030-modality-parity-v0-1-20261220
+    paths:
+      - "tools/mel-hear-030-modality-parity/**"
+      - "benchmarks/mel/schemas/mel-hear-030-modality-parity-sidecar-v0.schema.json"
+      - "benchmarks/mel/registry/mel-hear-030-modality-parity-synthetic-v0.json"
+      - ".github/workflows/mel-hear-030-modality-parity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "tested_head=$actual"
+      - name: Install pinned Rust 1.96
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo +1.96.0 fmt --manifest-path tools/mel-hear-030-modality-parity/Cargo.toml --check
+      - name: Verify locked package metadata
+        run: cargo +1.96.0 metadata --locked --manifest-path tools/mel-hear-030-modality-parity/Cargo.toml --no-deps --format-version 1
+      - name: Run exact-source tests
+        run: cargo +1.96.0 test --locked --manifest-path tools/mel-hear-030-modality-parity/Cargo.toml
+      - name: Run warnings-denied Clippy
+        run: cargo +1.96.0 clippy --locked --manifest-path tools/mel-hear-030-modality-parity/Cargo.toml --all-targets -- -D warnings
+      - name: Replay retained modality fixture
+        run: |
+          cargo +1.96.0 run --locked --manifest-path tools/mel-hear-030-modality-parity/Cargo.toml -- benchmarks/mel/registry/mel-hear-030-modality-parity-synthetic-v0.json > "$RUNNER_TEMP/mel-hear-030-report.json"
+          jq -e '
+            .schema == "mel-hear-030-modality-parity-report-v0"
+            and .reference_scorable == true
+            and (.modality_arms | length == 3)
+            and .contrasts.symbolic_text_increment == 1
+            and .contrasts.acoustic_increment == 1
+            and .contrasts.yoking_penalty == 1
+            and .contrasts.fusion_increment == 0
+            and .contrasts.text_vs_oracle == 0
+          ' "$RUNNER_TEMP/mel-hear-030-report.json"
