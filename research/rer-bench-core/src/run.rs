@@ -97,6 +97,8 @@ pub struct RerBenchRunInput {
     #[serde(default)]
     pub correction_observations: Vec<CorrectionObservation>,
     #[serde(default)]
+    pub paired_baseline: Option<CandidateDescriptor>,
+    #[serde(default)]
     pub paired_cost_comparison: Option<CostEfficiencyComparison>,
 }
 
@@ -108,6 +110,8 @@ pub enum RunError {
     InvalidSha256,
     DatasetManifestMismatch,
     BudgetManifestMismatch,
+    MissingBaselineDescriptor,
+    UnexpectedBaselineDescriptor,
     InvalidTaskSet,
     DuplicateTaskId,
     UnknownTaskId,
@@ -182,6 +186,7 @@ pub struct RunScoreReport {
     pub schema_version: String,
     pub run_id: String,
     pub candidate: CandidateDescriptor,
+    pub paired_baseline: Option<CandidateDescriptor>,
     pub input_sha256: String,
     pub dataset_manifest_sha256: String,
     pub budget_profile_sha256: String,
@@ -222,6 +227,40 @@ fn require_nonblank(value: &str) -> Result<(), RunError> {
     Ok(())
 }
 
+fn validate_candidate_descriptor(candidate: &CandidateDescriptor) -> Result<(), RunError> {
+    for value in [
+        candidate.candidate_id.as_str(),
+        candidate.agent_version.as_str(),
+        candidate.model_id.as_str(),
+        candidate.model_version.as_str(),
+        candidate.harness_version.as_str(),
+    ] {
+        require_nonblank(value)?;
+    }
+    if let Some(commit) = candidate.agent_commit_sha.as_deref() {
+        if !matches!(commit.len(), 40 | 64)
+            || !commit
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return Err(RunError::InvalidSha256);
+        }
+    }
+    if !candidate.budget_profile.is_object()
+        || candidate
+            .budget_profile
+            .as_object()
+            .is_none_or(|object| object.is_empty())
+        || !is_sha256_hex(&candidate.budget_profile_sha256)
+    {
+        return Err(RunError::InvalidSha256);
+    }
+    if digest_json(&candidate.budget_profile)? != candidate.budget_profile_sha256 {
+        return Err(RunError::BudgetManifestMismatch);
+    }
+    Ok(())
+}
+
 fn check_task_id(task_id: &str, task_ids: &BTreeSet<String>) -> Result<(), RunError> {
     require_nonblank(task_id)?;
     if !task_ids.contains(task_id) {
@@ -246,46 +285,33 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         return Err(RunError::UnsupportedSchemaVersion);
     }
     require_nonblank(&input.run_id)?;
-    for value in [
-        input.candidate.candidate_id.as_str(),
-        input.candidate.agent_version.as_str(),
-        input.candidate.model_id.as_str(),
-        input.candidate.model_version.as_str(),
-        input.candidate.harness_version.as_str(),
-    ] {
-        require_nonblank(value)?;
-    }
-
-    if let Some(commit) = input.candidate.agent_commit_sha.as_deref() {
-        if !matches!(commit.len(), 40 | 64)
-            || !commit
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        {
-            return Err(RunError::InvalidSha256);
-        }
-    }
-
+    validate_candidate_descriptor(&input.candidate)?;
     if !input.dataset_manifest.is_object()
-        || !input.candidate.budget_profile.is_object()
-        || input
-            .candidate
-            .budget_profile
-            .as_object()
-            .is_none_or(|object| object.is_empty())
         || !is_sha256_hex(&input.dataset_manifest_sha256)
-        || !is_sha256_hex(&input.candidate.budget_profile_sha256)
     {
         return Err(RunError::InvalidSha256);
     }
-
     if digest_json(&input.dataset_manifest)? != input.dataset_manifest_sha256 {
         return Err(RunError::DatasetManifestMismatch);
     }
-    if digest_json(&input.candidate.budget_profile)?
-        != input.candidate.budget_profile_sha256
-    {
-        return Err(RunError::BudgetManifestMismatch);
+
+    match (&input.paired_baseline, &input.paired_cost_comparison) {
+        (None, Some(_)) => return Err(RunError::MissingBaselineDescriptor),
+        (Some(_), None) => return Err(RunError::UnexpectedBaselineDescriptor),
+        (Some(baseline), Some(comparison)) => {
+            validate_candidate_descriptor(baseline)?;
+            if baseline.candidate_id == input.candidate.candidate_id {
+                return Err(RunError::InvalidTaskSet);
+            }
+            if baseline.budget_profile_sha256 != input.candidate.budget_profile_sha256
+                || comparison.baseline_budget_profile_sha256 != baseline.budget_profile_sha256
+                || comparison.candidate_budget_profile_sha256
+                    != input.candidate.budget_profile_sha256
+            {
+                return Err(RunError::BudgetManifestMismatch);
+            }
+        }
+        (None, None) => {}
     }
 
     let manifest_tasks = input
@@ -360,10 +386,6 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         comparison.validate()?;
         if comparison.baseline_task_ids != task_ids
             || comparison.candidate_task_ids != task_ids
-            || comparison.baseline_budget_profile_sha256
-                != input.candidate.budget_profile_sha256
-            || comparison.candidate_budget_profile_sha256
-                != input.candidate.budget_profile_sha256
         {
             return Err(RunError::InvalidTaskSet);
         }
@@ -497,6 +519,7 @@ pub fn evaluate_run(input_bytes: &[u8]) -> Result<ScoreArtifact, RunError> {
         schema_version: SCORE_SCHEMA_VERSION.to_owned(),
         run_id: input.run_id,
         candidate: input.candidate,
+        paired_baseline: input.paired_baseline,
         input_sha256: sha256_hex(input_bytes),
         dataset_manifest_sha256: input.dataset_manifest_sha256,
         budget_profile_sha256,
@@ -681,6 +704,12 @@ mod tests {
         let mut input = example_input();
         let task_ids = BTreeSet::from(["task-1".to_owned(), "task-2".to_owned()]);
         let budget_hash = input.candidate.budget_profile_sha256.clone();
+        let mut baseline = input.candidate.clone();
+        baseline.candidate_id = "baseline-test".to_owned();
+        baseline.agent_version = "baseline-0.1".to_owned();
+        baseline.model_id = "baseline-model".to_owned();
+        baseline.model_version = "baseline-model-1".to_owned();
+        input.paired_baseline = Some(baseline);
         input.paired_cost_comparison = Some(CostEfficiencyComparison {
             matched_task_count: 2,
             baseline_task_ids: task_ids.clone(),
@@ -708,7 +737,10 @@ mod tests {
         cost.baseline_budget_profile_sha256 = other_budget_hash.clone();
         cost.candidate_budget_profile_sha256 = other_budget_hash;
         let bytes = serde_json::to_vec(&mismatched).unwrap();
-        assert_eq!(evaluate_run(&bytes), Err(RunError::InvalidTaskSet));
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::BudgetManifestMismatch)
+        );
     }
 
     #[test]
