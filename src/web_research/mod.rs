@@ -134,7 +134,8 @@ pub use meta_learning::{
 };
 pub use predictable_audit::{
     DyadicInclusionProbability, PredictableAuditDesign, PredictableAuditError,
-    PredictableAuditEvent, PredictableAuditReceipt, build_predictable_audit_receipt,
+    PredictableAuditEvent, PredictableAuditQPolicy, PredictableAuditReceipt,
+    PredictableAuditSelection, build_predictable_audit_receipt,
 };
 pub use researcher::WebResearcher;
 pub use selective_observation::{
