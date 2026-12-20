@@ -480,6 +480,33 @@ additional_suite:
     class: mesh
     record: [backhaul_utilization, per_flow_goodput, latency_distribution, starvation_events, recovery_time_ms]
 
+
+  - id: SW-003
+    name: tagged_vlan_customer_tag_preservation_and_interport_arp
+    class: switching
+    method: RFC2889_plus_independent_wire_observation
+    scenarios: [same_vlan_host_to_host_arp, multiple_tagged_vlans, tagged_vlan_without_router_l3, untagged_pvid, reboot_persistence]
+    acceptance:
+      all_expected_vlan_tags_preserved: true
+      all_authorized_member_pairs_reachable: true
+      cross_vlan_leakage_packets: 0
+      untagged_pvid_semantics_match_manifest: true
+    record: [port_pair, vlan_id, ingress_tag, egress_tag, arp_resolution, frame_delivery, fdb_state, switch_counters, driver_version, switch_firmware_version, capture_digest]
+  - id: SW-004
+    name: vlan_isolation_and_policy_negative
+    class: switching_security
+    method: RFC2889_plus_negative_controls
+    scenarios: [unauthorized_vlan_member, wrong_pvid, wrong_tag, unknown_unicast, port_isolation, bridge_reboot]
+    acceptance:
+      unauthorized_delivery_packets: 0
+      unexpected_vlan_rewrite_packets: 0
+    record: [source_port, destination_port, vlan_id, expected_policy, observed_delivery, drop_reason, counter_delta, capture_digest]
+  - id: SW-005
+    name: switch_firmware_driver_compatibility_regression
+    class: switching_resilience
+    scenarios: [cold_boot, warm_reboot, link_flap, sfp_hotplug, combo_port_change, firmware_update, firmware_rollback]
+    record: [board_revision, switch_part_number, switch_firmware_digest, driver_commit, kernel_version, link_state_transitions, dsa_errors, vlan_regression_results, recovery_result]
+
 comparison_policy:
   compare_only_when:
     - same_product_profile
