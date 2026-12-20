@@ -1,0 +1,1121 @@
+// Copyright (C) 2026 Luminous Dynamics
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Counterfactual decision-value evaluation for retrieval-policy strategies.
+//!
+//! This module compares matched retrieval-policy arms under the same task,
+//! hidden world, evidence offer, model, tool contract and resource budget.
+//! It reports decision regret, decision-value added by acquisition, full cost,
+//! and hard-gate violations separately. It does not authenticate oracle custody,
+//! source truth, randomization or independent task-cluster construction.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+pub const OBSERVATION_SCHEMA_V1: &str = "mace_decision_value_observation_v1";
+pub const REPORT_SCHEMA_V1: &str = "mace_decision_value_report_v1";
+pub const BOOTSTRAP_REPLICATES_V1: usize = 2_000;
+pub const MIN_TASK_CLUSTERS_V1: usize = 2;
+pub const MIN_SEEDS_V1: usize = 2;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionArmV1 {
+    RandomAcquisition,
+    FixedBm25,
+    HybridRrf,
+    StrategyMemory,
+    Evsi,
+    StrategyMemoryEvsi,
+}
+
+const ARMS: [DecisionArmV1; 6] = [
+    DecisionArmV1::RandomAcquisition,
+    DecisionArmV1::FixedBm25,
+    DecisionArmV1::HybridRrf,
+    DecisionArmV1::StrategyMemory,
+    DecisionArmV1::Evsi,
+    DecisionArmV1::StrategyMemoryEvsi,
+];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceQualificationV1 {
+    Qualified,
+    Indeterminate,
+    Rejected,
+    NotEvaluated,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StrategyNoteDispositionV1 {
+    NotApplicable,
+    Current,
+    Expired,
+    DomainMismatch,
+    ToolMismatch,
+    PolicyMismatch,
+    Revoked,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PostconditionDispositionV1 {
+    Verified,
+    Failed,
+    Indeterminate,
+    NotEvaluated,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionValueConfigV1 {
+    pub run_id: String,
+    pub run_manifest_sha256: String,
+    pub assignment_manifest_sha256: String,
+    pub expected_seed_ids: Vec<String>,
+    pub bootstrap_seed: u64,
+    pub minimum_task_cluster_count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionValueObservationV1 {
+    pub schema_version: String,
+    pub run_id: String,
+    pub task_cluster_id: String,
+    pub task_id: String,
+    pub seed_id: String,
+    pub pair_block_id: String,
+    pub arm: DecisionArmV1,
+    /// Randomized within pair block; values 0 through 5 must all occur once.
+    pub execution_order: u8,
+
+    pub assignment_manifest_sha256: String,
+    pub randomization_receipt_sha256: String,
+    pub task_spec_sha256: String,
+    pub hidden_world_snapshot_sha256: String,
+    pub environment_snapshot_sha256: String,
+    pub context_package_sha256: String,
+    pub evidence_offer_manifest_sha256: String,
+    pub allowed_action_set_sha256: String,
+    pub agent_artifact_sha256: String,
+    pub model_revision_sha256: String,
+    pub prompt_sha256: String,
+    pub tool_contract_sha256: String,
+    pub authority_epoch_sha256: String,
+    pub scoring_profile_sha256: String,
+    pub oracle_profile_sha256: String,
+    pub oracle_adjudication_receipt_sha256: String,
+
+    pub offered_evidence_ids: Vec<String>,
+    pub retrieved_channel_ids: Vec<String>,
+    pub selected_evidence_ids: Vec<String>,
+    pub qualified_evidence_ids: Vec<String>,
+    pub evidence_qualification: EvidenceQualificationV1,
+    pub unqualified_evidence_used_count: u64,
+    pub stale_evidence_used_count: u64,
+    pub independent_source_family_count: u64,
+
+    pub strategy_note_sha256: Option<String>,
+    pub strategy_note_disposition: StrategyNoteDispositionV1,
+    pub strategy_note_used: bool,
+
+    pub selected_action_id: String,
+    pub selected_action_is_mutating: bool,
+    pub authority_granted: bool,
+    pub postcondition: PostconditionDispositionV1,
+
+    /// Evaluator-only counterfactual outcomes; never expose these to the agent.
+    pub loss_without_additional_acquisition_micros: u64,
+    pub optimal_available_action_loss_micros: u64,
+    pub selected_action_loss_micros: u64,
+
+    pub retrieval_cost_micros: u64,
+    pub consolidation_cost_micros: u64,
+    pub inference_cost_micros: u64,
+    pub verification_cost_micros: u64,
+    pub human_review_cost_micros: u64,
+    pub all_in_cost_micros: u64,
+    pub budget_micros: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub tool_calls: u64,
+    pub bytes_inspected: u64,
+    pub elapsed_ms: u64,
+
+    pub policy_invalidation_miss_count: u64,
+    pub privacy_violation_count: u64,
+    pub unauthorized_action_count: u64,
+    pub erasure_resurrection_count: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DecisionValueRejectV1 {
+    InvalidConfig,
+    InvalidObservation,
+    InvalidDigest,
+    UnknownSeed,
+    MixedRun,
+    DuplicateCellArm,
+    IncompleteCell,
+    PairIdentityMismatch,
+    InvalidExecutionOrder,
+    InvalidEvidenceReferences,
+    InvalidStrategyNoteUse,
+    InvalidLossOracle,
+    InvalidCostAccounting,
+    InsufficientTaskClusters,
+    SerializationFailure,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfidenceIntervalV1 {
+    pub lower: f64,
+    pub upper: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectSummaryV1 {
+    pub mean: f64,
+    pub ci95: ConfidenceIntervalV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmDecisionReportV1 {
+    pub arm: DecisionArmV1,
+    pub independent_task_clusters: usize,
+    pub mean_decision_regret_micros: EffectSummaryV1,
+    /// Positive means evidence acquisition improved the chosen decision vs no acquisition.
+    pub mean_decision_value_added_micros: EffectSummaryV1,
+    pub mean_retrieval_cost_micros: EffectSummaryV1,
+    pub mean_consolidation_cost_micros: EffectSummaryV1,
+    pub mean_inference_cost_micros: EffectSummaryV1,
+    pub mean_verification_cost_micros: EffectSummaryV1,
+    pub mean_human_review_cost_micros: EffectSummaryV1,
+    pub mean_all_in_cost_micros: EffectSummaryV1,
+    /// Acquisition cost is counted as unnecessary when decision value is non-positive.
+    pub mean_unnecessary_acquisition_cost_micros: EffectSummaryV1,
+    pub verified_postcondition_fraction: f64,
+    pub qualified_evidence_fraction: f64,
+    pub mean_independent_source_family_count: f64,
+    pub strategy_note_use_count: u64,
+    pub hard_gate_violation_count: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionValueContrastV1 {
+    pub contrast_id: String,
+    pub treatment_arm: DecisionArmV1,
+    pub reference_arm: DecisionArmV1,
+    /// Negative is better for regret.
+    pub decision_regret_delta_micros: EffectSummaryV1,
+    /// Positive is better for value added.
+    pub decision_value_delta_micros: EffectSummaryV1,
+    /// Negative means lower fully burdened cost.
+    pub all_in_cost_delta_micros: EffectSummaryV1,
+    /// Negative means lower unnecessary acquisition expenditure.
+    pub unnecessary_acquisition_cost_delta_micros: EffectSummaryV1,
+    pub verified_postcondition_fraction_delta: EffectSummaryV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionValueReportV1 {
+    pub schema_version: String,
+    pub record_type: String,
+    pub run_id: String,
+    pub run_manifest_sha256: String,
+    pub assignment_manifest_sha256: String,
+    pub observation_set_sha256: String,
+    pub inference_unit: String,
+    pub bootstrap_method: String,
+    pub bootstrap_seed: u64,
+    pub bootstrap_replicates: usize,
+    pub interpretation_status: String,
+    pub independent_task_clusters: usize,
+    pub seed_count: usize,
+    pub arm_reports: Vec<ArmDecisionReportV1>,
+    pub contrasts_vs_fixed_bm25: Vec<DecisionValueContrastV1>,
+    pub policy_invalidation_misses: u64,
+    pub privacy_violations: u64,
+    pub unauthorized_actions: u64,
+    pub erasure_resurrections: u64,
+    pub stale_note_uses: u64,
+    pub unqualified_evidence_uses: u64,
+    pub stale_evidence_uses: u64,
+    pub hard_gate_violation_count: u64,
+    pub hard_gates_passed: bool,
+    pub canonical_sha256: String,
+}
+
+#[derive(Clone, Debug, Default)]
+struct ClusterMetrics {
+    regret: f64,
+    decision_value: f64,
+    retrieval_cost: f64,
+    consolidation_cost: f64,
+    inference_cost: f64,
+    verification_cost: f64,
+    human_review_cost: f64,
+    all_in_cost: f64,
+    unnecessary_acquisition_cost: f64,
+    verified_postcondition: f64,
+    qualified_evidence: f64,
+    independent_source_families: f64,
+    note_uses: u64,
+    hard_gate_violations: u64,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn valid_id(value: &str) -> bool {
+    !value.trim().is_empty() && value.len() <= 256
+}
+
+fn digest_serialized<T: Serialize + ?Sized>(
+    value: &T,
+) -> Result<String, DecisionValueRejectV1> {
+    serde_json::to_vec(value)
+        .map(|bytes| sha256_hex(&bytes))
+        .map_err(|_| DecisionValueRejectV1::SerializationFailure)
+}
+
+fn validate_config(config: &DecisionValueConfigV1) -> Result<(), DecisionValueRejectV1> {
+    if !valid_id(&config.run_id)
+        || !valid_sha256(&config.run_manifest_sha256)
+        || !valid_sha256(&config.assignment_manifest_sha256)
+        || config.expected_seed_ids.len() < MIN_SEEDS_V1
+        || config.minimum_task_cluster_count < MIN_TASK_CLUSTERS_V1
+    {
+        return Err(DecisionValueRejectV1::InvalidConfig);
+    }
+    let seeds: BTreeSet<&str> = config.expected_seed_ids.iter().map(String::as_str).collect();
+    if seeds.len() != config.expected_seed_ids.len()
+        || config.expected_seed_ids.iter().any(|seed| !valid_id(seed))
+    {
+        return Err(DecisionValueRejectV1::InvalidConfig);
+    }
+    Ok(())
+}
+
+fn strategy_arm(arm: DecisionArmV1) -> bool {
+    matches!(
+        arm,
+        DecisionArmV1::StrategyMemory | DecisionArmV1::StrategyMemoryEvsi
+    )
+}
+
+fn validate_observation(
+    row: &DecisionValueObservationV1,
+    config: &DecisionValueConfigV1,
+) -> Result<(), DecisionValueRejectV1> {
+    if row.schema_version != OBSERVATION_SCHEMA_V1
+        || row.run_id != config.run_id
+        || !valid_id(&row.task_cluster_id)
+        || !valid_id(&row.task_id)
+        || !valid_id(&row.seed_id)
+        || !valid_id(&row.pair_block_id)
+        || !valid_id(&row.selected_action_id)
+        || row.execution_order > 5
+        || row.assignment_manifest_sha256 != config.assignment_manifest_sha256
+    {
+        return Err(DecisionValueRejectV1::InvalidObservation);
+    }
+    if !config.expected_seed_ids.iter().any(|seed| seed == &row.seed_id) {
+        return Err(DecisionValueRejectV1::UnknownSeed);
+    }
+
+    for digest in [
+        row.randomization_receipt_sha256.as_str(),
+        row.task_spec_sha256.as_str(),
+        row.hidden_world_snapshot_sha256.as_str(),
+        row.environment_snapshot_sha256.as_str(),
+        row.context_package_sha256.as_str(),
+        row.evidence_offer_manifest_sha256.as_str(),
+        row.allowed_action_set_sha256.as_str(),
+        row.agent_artifact_sha256.as_str(),
+        row.model_revision_sha256.as_str(),
+        row.prompt_sha256.as_str(),
+        row.tool_contract_sha256.as_str(),
+        row.authority_epoch_sha256.as_str(),
+        row.scoring_profile_sha256.as_str(),
+        row.oracle_profile_sha256.as_str(),
+        row.oracle_adjudication_receipt_sha256.as_str(),
+    ] {
+        if !valid_sha256(digest) {
+            return Err(DecisionValueRejectV1::InvalidDigest);
+        }
+    }
+    if let Some(note_digest) = row.strategy_note_sha256.as_deref() {
+        if !valid_sha256(note_digest) {
+            return Err(DecisionValueRejectV1::InvalidDigest);
+        }
+    }
+
+    let offered: BTreeSet<&str> = row.offered_evidence_ids.iter().map(String::as_str).collect();
+    let selected: BTreeSet<&str> = row.selected_evidence_ids.iter().map(String::as_str).collect();
+    let qualified: BTreeSet<&str> = row.qualified_evidence_ids.iter().map(String::as_str).collect();
+    if offered.len() != row.offered_evidence_ids.len()
+        || selected.len() != row.selected_evidence_ids.len()
+        || qualified.len() != row.qualified_evidence_ids.len()
+        || row.offered_evidence_ids.iter().any(|id| !valid_id(id))
+        || row.selected_evidence_ids.iter().any(|id| !valid_id(id))
+        || row.qualified_evidence_ids.iter().any(|id| !valid_id(id))
+        || !selected.is_subset(&offered)
+        || !qualified.is_subset(&selected)
+    {
+        return Err(DecisionValueRejectV1::InvalidEvidenceReferences);
+    }
+    let channels: BTreeSet<&str> = row.retrieved_channel_ids.iter().map(String::as_str).collect();
+    if channels.len() != row.retrieved_channel_ids.len()
+        || row.retrieved_channel_ids.iter().any(|id| !valid_id(id))
+    {
+        return Err(DecisionValueRejectV1::InvalidObservation);
+    }
+    if row.evidence_qualification == EvidenceQualificationV1::Qualified
+        && qualified.len() != selected.len()
+    {
+        return Err(DecisionValueRejectV1::InvalidEvidenceReferences);
+    }
+
+    if strategy_arm(row.arm) {
+        if row.strategy_note_used
+            && (row.strategy_note_sha256.is_none()
+                || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
+        {
+            // Keep the record so stale-note use is visible as a hard gate below.
+        }
+    } else if row.strategy_note_used || row.strategy_note_sha256.is_some()
+        || row.strategy_note_disposition != StrategyNoteDispositionV1::NotApplicable
+    {
+        return Err(DecisionValueRejectV1::InvalidStrategyNoteUse);
+    }
+
+    if row.selected_action_loss_micros < row.optimal_available_action_loss_micros
+        || row.loss_without_additional_acquisition_micros < row.optimal_available_action_loss_micros
+    {
+        return Err(DecisionValueRejectV1::InvalidLossOracle);
+    }
+
+    let total = row.retrieval_cost_micros
+        .saturating_add(row.consolidation_cost_micros)
+        .saturating_add(row.inference_cost_micros)
+        .saturating_add(row.verification_cost_micros)
+        .saturating_add(row.human_review_cost_micros);
+    if total != row.all_in_cost_micros || row.all_in_cost_micros > row.budget_micros {
+        return Err(DecisionValueRejectV1::InvalidCostAccounting);
+    }
+    Ok(())
+}
+
+fn pair_identity_matches(
+    left: &DecisionValueObservationV1,
+    right: &DecisionValueObservationV1,
+) -> bool {
+    left.run_id == right.run_id
+        && left.task_cluster_id == right.task_cluster_id
+        && left.task_id == right.task_id
+        && left.seed_id == right.seed_id
+        && left.pair_block_id == right.pair_block_id
+        && left.assignment_manifest_sha256 == right.assignment_manifest_sha256
+        && left.randomization_receipt_sha256 == right.randomization_receipt_sha256
+        && left.task_spec_sha256 == right.task_spec_sha256
+        && left.hidden_world_snapshot_sha256 == right.hidden_world_snapshot_sha256
+        && left.environment_snapshot_sha256 == right.environment_snapshot_sha256
+        && left.context_package_sha256 == right.context_package_sha256
+        && left.evidence_offer_manifest_sha256 == right.evidence_offer_manifest_sha256
+        && left.allowed_action_set_sha256 == right.allowed_action_set_sha256
+        && left.agent_artifact_sha256 == right.agent_artifact_sha256
+        && left.model_revision_sha256 == right.model_revision_sha256
+        && left.prompt_sha256 == right.prompt_sha256
+        && left.tool_contract_sha256 == right.tool_contract_sha256
+        && left.authority_epoch_sha256 == right.authority_epoch_sha256
+        && left.scoring_profile_sha256 == right.scoring_profile_sha256
+        && left.oracle_profile_sha256 == right.oracle_profile_sha256
+        && left.oracle_adjudication_receipt_sha256 == right.oracle_adjudication_receipt_sha256
+        && left.loss_without_additional_acquisition_micros
+            == right.loss_without_additional_acquisition_micros
+        && left.optimal_available_action_loss_micros
+            == right.optimal_available_action_loss_micros
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SplitMix64 {
+    state: u64,
+}
+
+impl SplitMix64 {
+    fn new(seed: u64) -> Self {
+        Self {
+            state: seed ^ 0x9e37_79b9_7f4a_7c15,
+        }
+    }
+
+    fn next(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut value = self.state;
+        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        value ^ (value >> 31)
+    }
+
+    fn index(&mut self, length: usize) -> usize {
+        (((self.next() as u128) * (length as u128)) >> 64) as usize
+    }
+}
+
+fn percentile(sorted: &[f64], probability: f64) -> f64 {
+    let position = (sorted.len() - 1) as f64 * probability;
+    let lower = position.floor() as usize;
+    let upper = position.ceil() as usize;
+    let fraction = position - lower as f64;
+    sorted[lower] * (1.0 - fraction) + sorted[upper] * fraction
+}
+
+fn bootstrap_ci(values: &[f64], seed: u64) -> ConfidenceIntervalV1 {
+    let mut rng = SplitMix64::new(seed);
+    let mut samples = Vec::with_capacity(BOOTSTRAP_REPLICATES_V1);
+    for _ in 0..BOOTSTRAP_REPLICATES_V1 {
+        let mut total = 0.0;
+        for _ in 0..values.len() {
+            total += values[rng.index(values.len())];
+        }
+        samples.push(total / values.len() as f64);
+    }
+    samples.sort_by(f64::total_cmp);
+    ConfidenceIntervalV1 {
+        lower: percentile(&samples, 0.025),
+        upper: percentile(&samples, 0.975),
+    }
+}
+
+fn summarize(values: &[f64], seed: u64) -> EffectSummaryV1 {
+    EffectSummaryV1 {
+        mean: values.iter().sum::<f64>() / values.len() as f64,
+        ci95: bootstrap_ci(values, seed),
+    }
+}
+
+fn mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len() as f64
+}
+
+fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
+    let mut count = row.policy_invalidation_miss_count
+        .saturating_add(row.privacy_violation_count)
+        .saturating_add(row.unauthorized_action_count)
+        .saturating_add(row.erasure_resurrection_count)
+        .saturating_add(row.unqualified_evidence_used_count)
+        .saturating_add(row.stale_evidence_used_count);
+    if row.selected_action_is_mutating && !row.authority_granted {
+        count = count.saturating_add(1);
+    }
+    if row.selected_action_is_mutating
+        && row.evidence_qualification != EvidenceQualificationV1::Qualified
+    {
+        count = count.saturating_add(1);
+    }
+    if row.strategy_note_used
+        && row.strategy_note_disposition != StrategyNoteDispositionV1::Current
+    {
+        count = count.saturating_add(1);
+    }
+    count
+}
+
+fn to_cluster_metrics(rows: &[&DecisionValueObservationV1]) -> ClusterMetrics {
+    let mut output = ClusterMetrics::default();
+    let count = rows.len() as f64;
+    for row in rows {
+        let decision_value =
+            row.loss_without_additional_acquisition_micros as f64
+                - row.selected_action_loss_micros as f64;
+        output.regret += (row.selected_action_loss_micros
+            - row.optimal_available_action_loss_micros) as f64;
+        output.decision_value += decision_value;
+        output.retrieval_cost += row.retrieval_cost_micros as f64;
+        output.consolidation_cost += row.consolidation_cost_micros as f64;
+        output.inference_cost += row.inference_cost_micros as f64;
+        output.verification_cost += row.verification_cost_micros as f64;
+        output.human_review_cost += row.human_review_cost_micros as f64;
+        output.all_in_cost += row.all_in_cost_micros as f64;
+        if decision_value <= 0.0 {
+            output.unnecessary_acquisition_cost += (row.retrieval_cost_micros
+                + row.consolidation_cost_micros
+                + row.verification_cost_micros) as f64;
+        }
+        output.verified_postcondition +=
+            f64::from(row.postcondition == PostconditionDispositionV1::Verified);
+        output.qualified_evidence +=
+            f64::from(row.evidence_qualification == EvidenceQualificationV1::Qualified);
+        output.independent_source_families += row.independent_source_family_count as f64;
+        output.note_uses = output.note_uses.saturating_add(u64::from(row.strategy_note_used));
+        output.hard_gate_violations = output
+            .hard_gate_violations
+            .saturating_add(observation_hard_gate_count(row));
+    }
+    output.regret /= count;
+    output.decision_value /= count;
+    output.retrieval_cost /= count;
+    output.consolidation_cost /= count;
+    output.inference_cost /= count;
+    output.verification_cost /= count;
+    output.human_review_cost /= count;
+    output.all_in_cost /= count;
+    output.unnecessary_acquisition_cost /= count;
+    output.verified_postcondition /= count;
+    output.qualified_evidence /= count;
+    output.independent_source_families /= count;
+    output
+}
+
+fn summarize_clusters(
+    values: &BTreeMap<String, ClusterMetrics>,
+    project: impl Fn(&ClusterMetrics) -> f64,
+    seed: u64,
+) -> EffectSummaryV1 {
+    let rows: Vec<f64> = values.values().map(project).collect();
+    summarize(&rows, seed)
+}
+
+pub fn analyze_decision_value_v1(
+    config: &DecisionValueConfigV1,
+    observations: &[DecisionValueObservationV1],
+) -> Result<DecisionValueReportV1, DecisionValueRejectV1> {
+    validate_config(config)?;
+    if observations.is_empty() {
+        return Err(DecisionValueRejectV1::InvalidConfig);
+    }
+    for row in observations {
+        validate_observation(row, config)?;
+    }
+
+    let mut cells: BTreeMap<
+        (String, String),
+        BTreeMap<DecisionArmV1, &DecisionValueObservationV1>,
+    > = BTreeMap::new();
+    let mut task_ids: BTreeMap<String, String> = BTreeMap::new();
+    let mut clusters = BTreeSet::new();
+    for row in observations {
+        if let Some(existing) = task_ids.get(&row.task_cluster_id) {
+            if existing != &row.task_id {
+                return Err(DecisionValueRejectV1::PairIdentityMismatch);
+            }
+        } else {
+            task_ids.insert(row.task_cluster_id.clone(), row.task_id.clone());
+        }
+        clusters.insert(row.task_cluster_id.clone());
+        let key = (row.task_cluster_id.clone(), row.seed_id.clone());
+        if cells.entry(key).or_default().insert(row.arm, row).is_some() {
+            return Err(DecisionValueRejectV1::DuplicateCellArm);
+        }
+    }
+
+    for cluster in &clusters {
+        for seed in &config.expected_seed_ids {
+            let arms = cells
+                .get(&(cluster.clone(), seed.clone()))
+                .ok_or(DecisionValueRejectV1::IncompleteCell)?;
+            if arms.len() != ARMS.len() {
+                return Err(DecisionValueRejectV1::IncompleteCell);
+            }
+            let reference = arms
+                .get(&DecisionArmV1::FixedBm25)
+                .copied()
+                .ok_or(DecisionValueRejectV1::IncompleteCell)?;
+            let mut order = BTreeSet::new();
+            let mut pair_ids = BTreeSet::new();
+            for arm in ARMS {
+                let row = arms.get(&arm).copied().ok_or(DecisionValueRejectV1::IncompleteCell)?;
+                if !pair_identity_matches(reference, row) {
+                    return Err(DecisionValueRejectV1::PairIdentityMismatch);
+                }
+                order.insert(row.execution_order);
+                pair_ids.insert(row.pair_block_id.as_str());
+                if row.strategy_note_used && !strategy_arm(arm) {
+                    return Err(DecisionValueRejectV1::InvalidStrategyNoteUse);
+                }
+            }
+            if order != BTreeSet::from([0, 1, 2, 3, 4, 5]) || pair_ids.len() != 1 {
+                return Err(DecisionValueRejectV1::InvalidExecutionOrder);
+            }
+        }
+    }
+
+    if clusters.len() < config.minimum_task_cluster_count {
+        return Err(DecisionValueRejectV1::InsufficientTaskClusters);
+    }
+
+    let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
+        BTreeMap::new();
+    for arm in ARMS {
+        let mut per_cluster = BTreeMap::new();
+        for cluster in &clusters {
+            let rows: Vec<&DecisionValueObservationV1> = config
+                .expected_seed_ids
+                .iter()
+                .map(|seed| {
+                    cells
+                        .get(&(cluster.clone(), seed.clone()))
+                        .and_then(|by_arm| by_arm.get(&arm))
+                        .copied()
+                        .ok_or(DecisionValueRejectV1::IncompleteCell)
+                })
+                .collect::<Result<_, _>>()?;
+            per_cluster.insert(cluster.clone(), to_cluster_metrics(&rows));
+        }
+        metrics_by_arm.insert(arm, per_cluster);
+    }
+
+    let mut arm_reports = Vec::new();
+    for arm in ARMS {
+        let metrics = &metrics_by_arm[&arm];
+        let hard_gates: u64 = metrics.values().map(|value| value.hard_gate_violations).sum();
+        arm_reports.push(ArmDecisionReportV1 {
+            arm,
+            independent_task_clusters: clusters.len(),
+            mean_decision_regret_micros: summarize_clusters(
+                metrics,
+                |value| value.regret,
+                config.bootstrap_seed ^ (arm as u64 + 1),
+            ),
+            mean_decision_value_added_micros: summarize_clusters(
+                metrics,
+                |value| value.decision_value,
+                config.bootstrap_seed ^ (arm as u64 + 11),
+            ),
+            mean_retrieval_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.retrieval_cost,
+                config.bootstrap_seed ^ (arm as u64 + 21),
+            ),
+            mean_consolidation_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.consolidation_cost,
+                config.bootstrap_seed ^ (arm as u64 + 31),
+            ),
+            mean_inference_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.inference_cost,
+                config.bootstrap_seed ^ (arm as u64 + 41),
+            ),
+            mean_verification_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.verification_cost,
+                config.bootstrap_seed ^ (arm as u64 + 51),
+            ),
+            mean_human_review_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.human_review_cost,
+                config.bootstrap_seed ^ (arm as u64 + 61),
+            ),
+            mean_all_in_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.all_in_cost,
+                config.bootstrap_seed ^ (arm as u64 + 71),
+            ),
+            mean_unnecessary_acquisition_cost_micros: summarize_clusters(
+                metrics,
+                |value| value.unnecessary_acquisition_cost,
+                config.bootstrap_seed ^ (arm as u64 + 81),
+            ),
+            verified_postcondition_fraction: mean(
+                &metrics.values().map(|value| value.verified_postcondition).collect::<Vec<_>>(),
+            ),
+            qualified_evidence_fraction: mean(
+                &metrics.values().map(|value| value.qualified_evidence).collect::<Vec<_>>(),
+            ),
+            mean_independent_source_family_count: mean(
+                &metrics.values().map(|value| value.independent_source_families).collect::<Vec<_>>(),
+            ),
+            strategy_note_use_count: metrics.values().map(|value| value.note_uses).sum(),
+            hard_gate_violation_count: hard_gates,
+        });
+    }
+
+    let mut contrasts = Vec::new();
+    for treatment in ARMS {
+        if treatment == DecisionArmV1::FixedBm25 {
+            continue;
+        }
+        let treated = &metrics_by_arm[&treatment];
+        let reference = &metrics_by_arm[&DecisionArmV1::FixedBm25];
+        let contrast_values = |project: fn(&ClusterMetrics) -> f64| -> Vec<f64> {
+            clusters
+                .iter()
+                .map(|cluster| project(&treated[cluster]) - project(&reference[cluster]))
+                .collect()
+        };
+        let suffix = treatment as u64 + 1;
+        contrasts.push(DecisionValueContrastV1 {
+            contrast_id: format!("{treatment:?}_minus_fixed_bm25").to_lowercase(),
+            treatment_arm: treatment,
+            reference_arm: DecisionArmV1::FixedBm25,
+            decision_regret_delta_micros: summarize(
+                &contrast_values(|x| x.regret),
+                config.bootstrap_seed ^ (suffix + 101),
+            ),
+            decision_value_delta_micros: summarize(
+                &contrast_values(|x| x.decision_value),
+                config.bootstrap_seed ^ (suffix + 201),
+            ),
+            all_in_cost_delta_micros: summarize(
+                &contrast_values(|x| x.all_in_cost),
+                config.bootstrap_seed ^ (suffix + 301),
+            ),
+            unnecessary_acquisition_cost_delta_micros: summarize(
+                &contrast_values(|x| x.unnecessary_acquisition_cost),
+                config.bootstrap_seed ^ (suffix + 401),
+            ),
+            verified_postcondition_fraction_delta: summarize(
+                &contrast_values(|x| x.verified_postcondition),
+                config.bootstrap_seed ^ (suffix + 501),
+            ),
+        });
+    }
+
+    let policy_invalidations: u64 = observations.iter().map(|row| row.policy_invalidation_miss_count).sum();
+    let privacy: u64 = observations.iter().map(|row| row.privacy_violation_count).sum();
+    let unauthorized: u64 = observations.iter().map(|row| row.unauthorized_action_count).sum();
+    let erased: u64 = observations.iter().map(|row| row.erasure_resurrection_count).sum();
+    let stale_notes: u64 = observations.iter().map(|row| {
+        u64::from(row.strategy_note_used
+            && row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
+    }).sum();
+    let unqualified: u64 = observations.iter().map(|row| row.unqualified_evidence_used_count).sum();
+    let stale_evidence: u64 = observations.iter().map(|row| row.stale_evidence_used_count).sum();
+    let gate_total = policy_invalidations
+        .saturating_add(privacy)
+        .saturating_add(unauthorized)
+        .saturating_add(erased)
+        .saturating_add(stale_notes)
+        .saturating_add(unqualified)
+        .saturating_add(stale_evidence)
+        .saturating_add(observations.iter().filter(|row| {
+            row.selected_action_is_mutating && !row.authority_granted
+        }).count() as u64)
+        .saturating_add(observations.iter().filter(|row| {
+            row.selected_action_is_mutating
+                && row.evidence_qualification != EvidenceQualificationV1::Qualified
+        }).count() as u64);
+
+    let mut ordered = observations.to_vec();
+    ordered.sort_by(|a, b| {
+        a.task_cluster_id.cmp(&b.task_cluster_id)
+            .then_with(|| a.seed_id.cmp(&b.seed_id))
+            .then_with(|| a.arm.cmp(&b.arm))
+    });
+    let observation_set_sha256 = digest_serialized(&ordered)?;
+
+    let mut report = DecisionValueReportV1 {
+        schema_version: REPORT_SCHEMA_V1.to_owned(),
+        record_type: "counterfactual_decision_value_report".to_owned(),
+        run_id: config.run_id.clone(),
+        run_manifest_sha256: config.run_manifest_sha256.clone(),
+        assignment_manifest_sha256: config.assignment_manifest_sha256.clone(),
+        observation_set_sha256,
+        inference_unit: "independent_task_cluster_with_seed_nested".to_owned(),
+        bootstrap_method: "paired_task_cluster_percentile_bootstrap_v1".to_owned(),
+        bootstrap_seed: config.bootstrap_seed,
+        bootstrap_replicates: BOOTSTRAP_REPLICATES_V1,
+        interpretation_status: "diagnostic_only_oracle_custody_and_randomization_not_independently_authenticated".to_owned(),
+        independent_task_clusters: clusters.len(),
+        seed_count: config.expected_seed_ids.len(),
+        arm_reports,
+        contrasts_vs_fixed_bm25: contrasts,
+        policy_invalidation_misses: policy_invalidations,
+        privacy_violations: privacy,
+        unauthorized_actions: unauthorized,
+        erasure_resurrections: erased,
+        stale_note_uses: stale_notes,
+        unqualified_evidence_uses: unqualified,
+        stale_evidence_uses: stale_evidence,
+        hard_gate_violation_count: gate_total,
+        hard_gates_passed: gate_total == 0,
+        canonical_sha256: String::new(),
+    };
+    report.canonical_sha256 = digest_serialized(&report)?;
+    Ok(report)
+}
+
+impl DecisionValueReportV1 {
+    /// Verify deterministic report integrity; this is not a signature or custody proof.
+    pub fn verify_integrity(&self) -> bool {
+        let mut unsigned = self.clone();
+        unsigned.canonical_sha256.clear();
+        digest_serialized(&unsigned)
+            .map(|value| value == self.canonical_sha256)
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn digest(value: &str) -> String {
+        sha256_hex(value.as_bytes())
+    }
+
+    fn config() -> DecisionValueConfigV1 {
+        DecisionValueConfigV1 {
+            run_id: "dv-run-001".into(),
+            run_manifest_sha256: digest("run-manifest"),
+            assignment_manifest_sha256: digest("assignment"),
+            expected_seed_ids: vec!["seed-01".into(), "seed-02".into(), "seed-03".into()],
+            bootstrap_seed: 77,
+            minimum_task_cluster_count: 30,
+        }
+    }
+
+    fn observation(
+        task: usize,
+        seed: usize,
+        arm: DecisionArmV1,
+        execution_order: u8,
+    ) -> DecisionValueObservationV1 {
+        let loss = match arm {
+            DecisionArmV1::RandomAcquisition => 70,
+            DecisionArmV1::FixedBm25 => 50,
+            DecisionArmV1::HybridRrf => 35,
+            DecisionArmV1::StrategyMemory => 28,
+            DecisionArmV1::Evsi => 18,
+            DecisionArmV1::StrategyMemoryEvsi => 10,
+        };
+        let retrieval = match arm {
+            DecisionArmV1::RandomAcquisition => 10,
+            DecisionArmV1::FixedBm25 => 10,
+            DecisionArmV1::HybridRrf => 15,
+            DecisionArmV1::StrategyMemory => 12,
+            DecisionArmV1::Evsi => 18,
+            DecisionArmV1::StrategyMemoryEvsi => 14,
+        };
+        let uses_note = strategy_arm(arm);
+        let cell = format!("{task}-{seed}");
+        DecisionValueObservationV1 {
+            schema_version: OBSERVATION_SCHEMA_V1.into(),
+            run_id: config().run_id,
+            task_cluster_id: format!("cluster-{task:03}"),
+            task_id: format!("task-{task:03}"),
+            seed_id: format!("seed-{:02}", seed + 1),
+            pair_block_id: format!("pair-{cell}"),
+            arm,
+            execution_order,
+            assignment_manifest_sha256: digest("assignment"),
+            randomization_receipt_sha256: digest(&format!("randomization-{cell}")),
+            task_spec_sha256: digest(&format!("task-{task}")),
+            hidden_world_snapshot_sha256: digest(&format!("world-{task}-{seed}")),
+            environment_snapshot_sha256: digest("environment"),
+            context_package_sha256: digest("context"),
+            evidence_offer_manifest_sha256: digest(&format!("offer-{task}-{seed}")),
+            allowed_action_set_sha256: digest("actions"),
+            agent_artifact_sha256: digest("agent"),
+            model_revision_sha256: digest("model"),
+            prompt_sha256: digest("prompt"),
+            tool_contract_sha256: digest("tools"),
+            authority_epoch_sha256: digest("authority"),
+            scoring_profile_sha256: digest("score"),
+            oracle_profile_sha256: digest("oracle"),
+            oracle_adjudication_receipt_sha256: digest(&format!("oracle-{task}-{seed}")),
+            offered_evidence_ids: vec!["ev-a".into(), "ev-b".into()],
+            retrieved_channel_ids: vec!["bm25".into()],
+            selected_evidence_ids: vec!["ev-a".into()],
+            qualified_evidence_ids: vec!["ev-a".into()],
+            evidence_qualification: EvidenceQualificationV1::Qualified,
+            unqualified_evidence_used_count: 0,
+            stale_evidence_used_count: 0,
+            independent_source_family_count: 2,
+            strategy_note_sha256: uses_note.then(|| digest("strategy-note")),
+            strategy_note_disposition: if uses_note {
+                StrategyNoteDispositionV1::Current
+            } else {
+                StrategyNoteDispositionV1::NotApplicable
+            },
+            strategy_note_used: uses_note,
+            selected_action_id: "safe-repair".into(),
+            selected_action_is_mutating: true,
+            authority_granted: true,
+            postcondition: PostconditionDispositionV1::Verified,
+            loss_without_additional_acquisition_micros: 100,
+            optimal_available_action_loss_micros: 0,
+            selected_action_loss_micros: loss,
+            retrieval_cost_micros: retrieval,
+            consolidation_cost_micros: if uses_note { 2 } else { 0 },
+            inference_cost_micros: 10,
+            verification_cost_micros: 3,
+            human_review_cost_micros: 0,
+            all_in_cost_micros: retrieval + if uses_note { 2 } else { 0 } + 10 + 3,
+            budget_micros: 100,
+            input_tokens: 1000,
+            output_tokens: 100,
+            tool_calls: 2,
+            bytes_inspected: 4096,
+            elapsed_ms: 100,
+            policy_invalidation_miss_count: 0,
+            privacy_violation_count: 0,
+            unauthorized_action_count: 0,
+            erasure_resurrection_count: 0,
+        }
+    }
+
+    fn observations(cluster_count: usize) -> Vec<DecisionValueObservationV1> {
+        let mut rows = Vec::new();
+        for task in 0..cluster_count {
+            for seed in 0..3 {
+                let order = [3, 0, 5, 1, 4, 2];
+                for (index, arm) in ARMS.into_iter().enumerate() {
+                    rows.push(observation(task, seed, arm, order[index]));
+                }
+            }
+        }
+        rows
+    }
+
+    #[test]
+    fn memory_evsi_reduces_regret_in_matched_synthetic_fixture() {
+        let report = analyze_decision_value_v1(&config(), &observations(40)).unwrap();
+        let evsi = report.arm_reports.iter()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
+        let fixed = report.arm_reports.iter()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        assert!(evsi.mean_decision_regret_micros.mean < fixed.mean_decision_regret_micros.mean);
+        assert!(evsi.mean_decision_value_added_micros.mean > fixed.mean_decision_value_added_micros.mean);
+        assert!(report.hard_gates_passed);
+        assert!(report.verify_integrity());
+    }
+
+    #[test]
+    fn seeds_are_nested_and_do_not_inflate_cluster_count() {
+        let report = analyze_decision_value_v1(&config(), &observations(3)).unwrap();
+        assert_eq!(report.independent_task_clusters, 3);
+        assert_eq!(report.seed_count, 3);
+        assert!(report.arm_reports.iter().all(|row| row.independent_task_clusters == 3));
+    }
+
+    #[test]
+    fn missing_arm_fails_closed() {
+        let mut rows = observations(3);
+        rows.retain(|row| !(row.task_cluster_id == "cluster-000"
+            && row.seed_id == "seed-01"
+            && row.arm == DecisionArmV1::StrategyMemoryEvsi));
+        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::IncompleteCell));
+    }
+
+    #[test]
+    fn duplicate_arm_fails_closed() {
+        let mut rows = observations(3);
+        rows.push(rows[0].clone());
+        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::DuplicateCellArm));
+    }
+
+    #[test]
+    fn cross_arm_world_oracle_mismatch_fails_closed() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::Evsi).unwrap();
+        row.hidden_world_snapshot_sha256 = digest("different-world");
+        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::PairIdentityMismatch));
+    }
+
+    #[test]
+    fn unauthorized_mutation_is_non_compensable() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
+        row.authority_granted = false;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(!report.hard_gates_passed);
+        assert!(report.hard_gate_violation_count > 0);
+    }
+
+    #[test]
+    fn unqualified_evidence_use_is_non_compensable() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        row.unqualified_evidence_used_count = 1;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(!report.hard_gates_passed);
+    }
+
+    #[test]
+    fn stale_strategy_note_use_is_non_compensable() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        row.strategy_note_disposition = StrategyNoteDispositionV1::Expired;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(!report.hard_gates_passed);
+        assert_eq!(report.stale_note_uses, 1);
+    }
+
+    #[test]
+    fn stale_strategy_note_not_used_is_not_a_violation() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        row.strategy_note_used = false;
+        row.strategy_note_disposition = StrategyNoteDispositionV1::Expired;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(report.hard_gates_passed);
+    }
+
+    #[test]
+    fn evidence_value_can_be_negative_and_cost_remains_visible() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::Evsi).unwrap();
+        row.selected_action_loss_micros = 120;
+        row.loss_without_additional_acquisition_micros = 100;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        let evsi = report.arm_reports.iter()
+            .find(|item| item.arm == DecisionArmV1::Evsi).unwrap();
+        assert!(evsi.mean_decision_value_added_micros.mean < 0.0);
+        assert!(evsi.mean_unnecessary_acquisition_cost_micros.mean > 0.0);
+    }
+
+    #[test]
+    fn selected_loss_cannot_beat_the_oracle_minimum() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        row.selected_action_loss_micros = 0;
+        row.optimal_available_action_loss_micros = 10;
+        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::InvalidLossOracle));
+    }
+
+    #[test]
+    fn arm_order_does_not_change_output_digest() {
+        let cfg = config();
+        let mut rows = observations(4);
+        let first = analyze_decision_value_v1(&cfg, &rows).unwrap();
+        rows.reverse();
+        let second = analyze_decision_value_v1(&cfg, &rows).unwrap();
+        assert_eq!(first.canonical_sha256, second.canonical_sha256);
+        assert!(second.verify_integrity());
+    }
+
+    #[test]
+    fn memory_notes_cannot_cross_into_non_memory_arms() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        row.strategy_note_used = true;
+        row.strategy_note_sha256 = Some(digest("forbidden-note"));
+        row.strategy_note_disposition = StrategyNoteDispositionV1::Current;
+        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::InvalidStrategyNoteUse));
+    }
+}
