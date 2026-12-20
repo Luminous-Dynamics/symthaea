@@ -7,11 +7,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
+use crate::Action;
 use crate::{
     CandidateDecision, CandidateFeedback, CandidateInput, ExploreAction, ExploreMemory,
     ExploreMemoryError, ExploreObservation, InteractiveCandidate, Position, validate_decision,
 };
-use crate::Action;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemoryExplorerError {
@@ -33,10 +33,19 @@ impl Display for MemoryExplorerError {
             Self::EmptyActionSet => write!(f, "explorer received no offered actions"),
             Self::NoRemainingBudget => write!(f, "explorer received no remaining action budget"),
             Self::DecisionWithoutFeedback => write!(f, "explorer awaits transition feedback"),
-            Self::FeedbackWithoutPendingAction => write!(f, "explorer received feedback without a pending action"),
-            Self::ActionMismatch => write!(f, "feedback action differs from pending exploration action"),
-            Self::NoReachableFrontier => write!(f, "no known reachable exploration frontier remains"),
-            Self::NoKnownRouteToGoal => write!(f, "visible goal has no route through known traversable cells"),
+            Self::FeedbackWithoutPendingAction => {
+                write!(f, "explorer received feedback without a pending action")
+            }
+            Self::ActionMismatch => {
+                write!(f, "feedback action differs from pending exploration action")
+            }
+            Self::NoReachableFrontier => {
+                write!(f, "no known reachable exploration frontier remains")
+            }
+            Self::NoKnownRouteToGoal => write!(
+                f,
+                "visible goal has no route through known traversable cells"
+            ),
             Self::InvalidDecision => write!(f, "explorer produced an invalid decision"),
         }
     }
@@ -171,8 +180,7 @@ impl MemoryFrontierCandidate {
             }
         }
 
-        if offered.contains(&ExploreAction::Scan)
-            && !observation.scan_was_used_for_this_observation
+        if offered.contains(&ExploreAction::Scan) && !observation.scan_was_used_for_this_observation
         {
             return Ok(ExploreAction::Scan);
         }
@@ -261,9 +269,27 @@ mod tests {
             7,
             3,
             vec![
-                Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall,
-                Cell::Floor, Cell::Floor, Cell::Floor, Cell::Wall, Cell::Floor, Cell::Floor, Cell::Goal,
-                Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Wall,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
             ],
             Position::new(0, 1),
             Position::new(6, 1),
