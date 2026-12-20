@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
-      - research/mel-performance-identity-inference-v3-20261127
+      - research/mel-hear-009-perception-reasoning-gap-v0-20261128
     paths:
       - "tools/mel-hear-030-modality-parity/**"
       - "benchmarks/mel/schemas/mel-hear-030-modality-parity-sidecar-v0.schema.json"
@@ -24,6 +24,7 @@ permissions:
 
 jobs:
   qualify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
