@@ -93,6 +93,21 @@ This fixture is the correct expected `UNRESOLVED_MIXTURE_OVERLAP` result even th
 
 The family-expansion control adds a harder alternative `p=3/5`. At 17 samples, the worst-case power falls to **67.1207%**, and the 80% gate must return `UNDERPOWERED`. This is an important anti-overclaim test: expanding a model family cannot silently preserve the original power claim.
 
+### Minimum-sample / detectable-effect frontier
+
+For a fixed least-favourable null (p_0=7/20), fixed size (α=0.05), and target worst-case power (0.80), the fixture freezes a minimum sample count for six alternative effect sizes. This is a simple-boundary frontier with one (p_1) per row; it is not the full composite trajectory/noise contract.
+
+| Null (p_0) | Alternative (p_1) | Absolute gap | Minimum (n) | Power at (n) | Power at (n-1) |
+|---:|---:|---:|---:|---:|---:|
+| 0.35 | 0.55 | 0.20 | 38 | 80.38% | 79.35% |
+| 0.35 | 0.60 | 0.25 | 24 | 80.17% | 78.00% |
+| 0.35 | 0.625 | 0.275 | 20 | 80.97% | 78.16% |
+| 0.35 | 0.65 | 0.30 | 17 | 80.89% | 78.18% |
+| 0.35 | 0.70 | 0.35 | 13 | 83.93% | 78.93% |
+| 0.35 | 0.75 | 0.40 | 9 | 81.45% | 74.20% |
+
+The exact Python `Fraction` verifier recomputes each row and enumerates every smaller positive sample count to prove minimality, not merely (n) and (n-1). A separate JavaScript BigInt rational replay independently reproduced all six exact powers, prior-(n) powers, size (1/20), and zero primal-dual gaps. The Rust (u128) unit-test reference covers the small frozen M0 cases; the arbitrary-precision Python verifier owns the 38-sample frontier to avoid bounded-integer overflow. These rows turn an isolated power threshold into a measurable minimum-detectable-effect / sample-resource curve.
+
 All exact fractions, including per-member sizes and powers, are frozen in the JSON manifest. The independent Python verifier recomputes them from binomial laws and `fractions.Fraction`, rather than trusting the displayed decimals.
 
 ## 4. What this does—and does not—reuse
@@ -124,6 +139,7 @@ These are preregisterable targets, not demonstrated field performance. Keep synt
 - Family-wise type-I error no greater than 0.05 under every declared null member and every supported nuisance transition law.
 - At least 80% worst-case power for each application-defined material alternative at its declared resource budget; otherwise report `UNDERPOWERED` and the sample/reference/resource frontier.
 - Exact primal-dual gap zero on frozen finite rational fixtures; unresolved status on overflow, unsupported uncertainty geometry, incomplete family definition or unbounded numerical error.
+- 100% exact minimum-sample frontier reproduction: every frozen frontier row must meet the target at its declared (n), and every smaller positive (n) must remain below target.
 - Zero entropy-only world information or decision value on identical-law controls.
 - Zero accepted stale, duplicate, wrong-channel or wrong-ancestry reference receipts.
 - Zero action authorization from the statistical test evaluator.
