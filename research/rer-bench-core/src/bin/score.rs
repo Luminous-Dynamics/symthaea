@@ -6,32 +6,42 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let has_expected_flag = args
-        .first()
-        .and_then(|value| value.to_str())
-        == Some("--dataset-manifest-sha256");
-    if args.len() != 3 || !has_expected_flag {
+    let expected = [
+        "--dataset-manifest",
+        "--dataset-manifest-sha256",
+    ];
+    let valid = args.len() == 5
+        && args[0].to_str() == Some(expected[0])
+        && args[2].to_str() == Some(expected[1]);
+    if !valid {
         eprintln!(
-            "usage: rer-bench-core score --dataset-manifest-sha256 <trusted-64-char-sha256> <run-input.json>"
+            "usage: rer-bench-core score --dataset-manifest <evaluator-only-manifest.json> \
+             --dataset-manifest-sha256 <trusted-64-char-sha256> <candidate-run.json>"
         );
         return ExitCode::from(2);
     }
 
-    let Some(trusted_digest) = args[1].to_str() else {
+    let Some(trusted_digest) = args[3].to_str() else {
         eprintln!("trusted manifest digest must be UTF-8");
         return ExitCode::from(2);
     };
-    let input_path = &args[2];
 
-    let input = match fs::read(input_path) {
+    let manifest = match fs::read(&args[1]) {
         Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("failed to read run input: {error}");
+            eprintln!("failed to read evaluator-only dataset manifest: {error}");
+            return ExitCode::from(2);
+        }
+    };
+    let input = match fs::read(&args[4]) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("failed to read candidate run input: {error}");
             return ExitCode::from(2);
         }
     };
 
-    let score = match evaluate_run_with_trusted_manifest(&input, trusted_digest) {
+    let score = match evaluate_run_with_trusted_manifest(&input, &manifest, trusted_digest) {
         Ok(score) => score,
         Err(error) => {
             eprintln!("run rejected: {error}");
