@@ -1,12 +1,15 @@
 # Sovereign Inoculation — Improvement Plan
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## Current State Assessment (2026-03-30)
 
 ### What Works (Verified E2E)
 - Single disk btrfs install (QEMU, automated)
 - Win11 alongside dual-boot (QEMU, verified both boot)
 - WebSocket SSH relay (connect, discover_disks, install)
-- Portal deployed at https://install.nixforhumanity.org
+- Former portal deployment (install.nixforhumanity.org) is retired; domain no longer controlled and browser pairing disabled
 
 ### What Exists but is Untested
 - LUKS encryption layout (code written, never run)
