@@ -304,3 +304,154 @@ class ProtocolTransaction:
         self.current[agent] = set(baseline[agent])
         self.installed.clear()
         self.acks.clear()
+        if not self._check_safe():
+            self.status = "REJECTED_UNSAFE_RESTART"
+        return self.status
+
+    def resume(self, drop_ack: tuple[str, str] | None = None) -> bool:
+        """Retry current phase to completion; optionally drop one ACK once."""
+        dropped = False
+        while self.status == "IN_PROGRESS":
+            phase = self.phase
+            generation = self.generation
+            for agent in self.agents:
+                result = self.install(agent, phase, generation,
+                                      self.model_sha, self.route_sha, self.epoch)
+                if result not in {"IN_PROGRESS"}:
+                    return False
+            for agent in self.agents:
+                if drop_ack == (phase, agent) and not dropped:
+                    lost = self.lose_ack(agent, phase, generation,
+                                         self.model_sha, self.route_sha, self.epoch)
+                    if lost != "ACK_LOST":
+                        return False
+                    dropped = True
+                    continue
+                result = self.ack(agent, phase, generation,
+                                  self.model_sha, self.route_sha, self.epoch)
+                if result not in {"IN_PROGRESS", "COMPLETE"}:
+                    return False
+            if self.phase == phase and self.acks != set(self.agents):
+                # The missing acknowledgement is retransmitted, not inferred.
+                result = self.ack(drop_ack[1], phase, generation,
+                                  self.model_sha, self.route_sha, self.epoch) if drop_ack else ""
+                if result not in {"IN_PROGRESS", "COMPLETE"}:
+                    return False
+            if self.status == "COMPLETE":
+                return True
+        return self.status == "COMPLETE"
+
+
+def event_prefixes_for_transaction(
+    agents: list[str], source_order: list[str], target_order: list[str],
+    state: dict[str, Any], target_state: dict[str, Any], model_sha: str,
+    route_sha: str, epoch: int, max_events: int,
+) -> tuple[int, int]:
+    tx = ProtocolTransaction(agents, source_order, target_order, state,
+                             target_state, model_sha, route_sha, epoch, max_events)
+    checked = 0
+    for phase in PHASES:
+        for agent in agents:
+            result = tx.install(agent, phase, tx.generation, model_sha, route_sha, epoch)
+            require(result == "IN_PROGRESS", "canonical_install_failed")
+            checked += 1
+        for agent in agents:
+            result = tx.ack(agent, phase, tx.generation, model_sha, route_sha, epoch)
+            require(result in {"IN_PROGRESS", "COMPLETE"}, "canonical_ack_failed")
+            checked += 1
+    require(tx.status == "COMPLETE", "canonical_transaction_incomplete")
+    require(tx.unsafe_checks == 0, "canonical_transaction_unsafe")
+    return checked, tx.events
+
+
+def verify_temporal_contract_switching(
+    model: dict[str, Any], fixture: dict[str, Any]
+) -> dict[str, Any]:
+    agents, contracts = validate_model(model)
+    require(fixture.get("schema_version") ==
+            "topo_adapt_temporal_contract_switching_protocol_v0_1",
+            "unsupported_protocol_fixture_schema")
+    model_sha = canonical_digest(model)
+    binding = fixture.get("model_binding", {})
+    require(binding.get("model_sha256") == model_sha,
+            "model_digest_mismatch")
+    limits = fixture.get("limits", {})
+    max_events = limits.get("max_events_per_transaction", 1000)
+    epoch = fixture.get("protocol", {}).get("epoch", 1)
+    require(isinstance(max_events, int) and max_events > 0, "invalid_event_cap")
+    by_id = contract_by_id(contracts)
+    states = reachable_contract_states(agents)
+
+    naive_schedules = naive_safe = naive_unsafe = 0
+    bridge_schedules = bridge_prefixes = bridge_unsafe = 0
+    protocol_transactions = protocol_event_prefixes = protocol_events = 0
+    ack_trials = ack_recovered = 0
+    restart_trials = restart_recovered = 0
+    restart_recovery_events_total = 0
+    maximum_restart_recovery_events = 0
+    ack_loss_recovery_events_total = 0
+    maximum_events_per_transaction = 0
+
+    contract_pairs = [
+        (source_id, target_id)
+        for source_id in sorted(by_id)
+        for target_id in sorted(by_id)
+        if source_id != target_id
+    ]
+
+    for source_id, target_id in contract_pairs:
+        source_order = list(by_id[source_id]["priority_order"])
+        target_order = list(by_id[target_id]["priority_order"])
+        for state in states:
+            target_state = map_target_state(source_order, target_order, state)
+            source_masks = masks_for_state(agents, state)
+            target_masks = masks_for_state(agents, target_state)
+            bridge = bridge_masks(agents, state)
+            require(mask_product_is_safe(source_order, state, source_masks, agents),
+                    "source_contract_not_safe")
+            require(mask_product_is_safe(target_order, target_state, target_masks, agents),
+                    "target_contract_not_safe")
+            require(masks_are_subset(bridge, source_masks, agents),
+                    "bridge_not_subset_source")
+            require(masks_are_subset(bridge, target_masks, agents),
+                    "bridge_not_subset_target")
+
+            # Naive mixed endpoint updates: enumerate every participant order.
+            for order in itertools.permutations(agents):
+                naive_schedules += 1
+                mixed = {a: set(source_masks[a]) for a in agents}
+                safe = True
+                for agent in order:
+                    mixed[agent] = set(target_masks[agent])
+                    if not mask_product_is_safe(source_order, state, mixed, agents):
+                        safe = False
+                        break
+                if safe:
+                    naive_safe += 1
+                else:
+                    naive_unsafe += 1
+
+            # Both phases: all install orders and all intermediate local-mask
+            # products. The monotonic subset property is checked at each step.
+            for phase, phase_masks, baseline, containment_order in (
+                ("NARROW", bridge, source_masks, source_order),
+                ("EXPAND", target_masks, bridge, target_order),
+            ):
+                monotone = (
+                    masks_are_subset(phase_masks, baseline, agents)
+                    if phase == "NARROW"
+                    else masks_are_subset(baseline, phase_masks, agents)
+                )
+                require(monotone, f"non_monotone_{phase.lower()}_masks")
+                for order in itertools.permutations(agents):
+                    bridge_schedules += 1
+                    mixed = {a: set(baseline[a]) for a in agents}
+                    for agent in order:
+                        mixed[agent] = set(phase_masks[agent])
+                        bridge_prefixes += 1
+                        if not mask_product_is_safe(containment_order,
+                                                    state if phase == "NARROW" else target_state,
+                                                    mixed, agents):
+                            bridge_unsafe += 1
+                            break
+
