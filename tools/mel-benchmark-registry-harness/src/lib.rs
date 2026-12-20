@@ -42,7 +42,7 @@ mod tests {
     #[test]
     fn synthetic_profile_and_run_validate() {
         let profile = profile();
-        let run = run();
+        let run = run_fixture();
         assert_eq!(run.profile_sha256, profile_sha());
         validate_profile_v1(&profile).unwrap();
         validate_run_v1(&profile, &profile_sha(), &run).unwrap();
