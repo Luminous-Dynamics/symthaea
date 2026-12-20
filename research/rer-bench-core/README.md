@@ -38,6 +38,7 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 
 - Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
 - Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
+- A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned.
 - Candidate and optional baseline runs identify agent/model/harness versions and the full resource-budget profile. A paired cost comparison requires explicit baseline identity and matching SHA-256 commitments to the exact same budget-profile object.
 - Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
 - The CLI reads local JSON only; it does not execute an agent or access the network.
@@ -46,10 +47,12 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 Example:
 
 ```sh
-cargo run --locked --manifest-path research/rer-bench-core/Cargo.toml --bin score -- run-input.json > score-artifact.json
+cargo run --locked --manifest-path research/rer-bench-core/Cargo.toml --bin score -- \
+  --dataset-manifest-sha256 <trusted-64-char-digest> \
+  run-input.json > score-artifact.json
 ```
 
-The score artifact contains the exact input SHA-256, a report SHA-256 over compact serialized report bytes, the declared candidate/model/harness/budget identity and per-track metrics. This is a deterministic scoring receipt, not an external benchmark certification.
+The score artifact contains the exact input SHA-256, a report SHA-256 over compact serialized report bytes, the declared candidate/model/harness/budget identity, per-track metrics, and an explicit dataset-manifest trust state. Only the externally pinned path is suitable for a benchmark result; self-consistent-only programmatic evaluation is a local diagnostic. This is a deterministic scoring receipt, not a scientific correctness or external benchmark certification.
 The nested Cargo workspace fence is deliberate: this crate must not inherit the monorepo's large root workspace or its package-discovery rules.
 
 ## Qualification boundary
