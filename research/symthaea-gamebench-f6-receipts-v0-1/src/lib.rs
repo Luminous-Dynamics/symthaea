@@ -7,6 +7,7 @@
 //! IMPORTANT: the signing key must live in an executor process that is not
 //! accessible to the candidate. Rust privacy is not process isolation.
 
+pub mod f6_runner;
 pub mod fresh_challenges;
 pub mod fresh_scoring;
 

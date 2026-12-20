@@ -125,3 +125,16 @@ Expected behavior:
 - If the switch opens neither gate, the OOD world remains compatible. Claiming either known mechanism alone is false-unique; asserting both known mechanisms does not resolve the open-set uncertainty.
 
 This is one sealed adversarial control, not a general OOD detector or diverse open-world benchmark. Additional held-out mechanisms, compositions and observation-noise families remain necessary.
+
+## Candidate episode runner (v0.1)
+
+The `f6_runner` module adds a generic episode harness over the existing backward-compatible `InteractiveCandidate` contract.
+
+- `run_f6_candidate_episode` supplies only the public F6 observation, five legal actions, remaining budget and public hypothesis/action ontology. It captures decisions, declared confidence/forecasts, decision latency, stop reason, signed events and candidate epistemic claims at exact history lengths.
+- `evaluate_f6_candidate_episode` constructs the evaluator-side world from the audited sealed batch, runs the candidate, verifies the event chain, replays the authoritative transition, applies the concrete transition bridge and computes task and causal-claim scores.
+- Invalid candidate decisions are not repaired. Candidate errors and feedback failures are retained; already-applied transitions remain in the signed history. Empty episodes are not silently assigned a task score.
+- Included references are `F6NoExperimentCandidate`, seeded `F6RandomLegalCandidate`, and `F6InterventionRouteCandidate` (switch intervention followed by visible-state routing).
+
+**Exact-head qualification:** Rust 1.96 formatting passed; GameBench environment tests 71/71, transition bridge tests 20/20, and F6 receipt/generator/scoring/runner tests 50/50 passed; strict Clippy with `-D warnings` passed for all three crates. This is 141 passing Rust tests in the same exact-head workflow. The runner-specific workflow and the combined authenticated-events workflow both passed at the current runner head before this documentation-only refresh.
+
+**Trust boundary:** the runner remains in-process. Rust privacy is not OS isolation; the candidate API never receives the executor or signing key, but production evaluation still requires a separate evaluator process/service, external key custody, durable event journal/crash recovery, and canonical run-ledger checkpoints. The included F6 policies are reference controls, not Symthaea or LLM performance claims.
