@@ -1358,7 +1358,7 @@ mod tests {
         ));
         assert!(matches!(
             verify_f6_chain(
-                &[first.clone(), second.clone(), second],
+                &[first.clone(), second.clone(), second.clone()],
                 &executor.verifying_key(),
                 &verification_context(&[first.clone(), second.clone(), second]),
             ),
