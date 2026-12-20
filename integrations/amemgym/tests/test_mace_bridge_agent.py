@@ -18,17 +18,21 @@ for line in sys.stdin:
     op = request["operation"]
     payload = request["payload"]
     if op == "initialize":
+        assert "api_key" not in payload.get("model", {})
+        assert "base_url" not in payload.get("model", {})
         result = {"ready": True}
     elif op == "reset":
-        result = {"status": "ok", "preserved": payload["preserve_long_term_memory"]}
+        assert payload["scope"] == "episode_only"
+        assert payload["preserve_long_term_memory"] is True
+        result = {"status": "ok", "preserved": True}
     elif op == "act":
         result = {"output": "reply:" + payload["observation"]}
     elif op == "add_msgs":
         result = {"ingested_count": len(payload["messages"])}
     elif op == "answer_question":
+        assert payload["mutation_allowed"] is False
         result = {"output": "answer:" + payload["question"],
-                  "usage_statistics": {"input_tokens": 12, "output_tokens": 3},
-                  "mutation_allowed": payload["mutation_allowed"]}
+                  "usage_statistics": {"input_tokens": 12, "output_tokens": 3}}
     elif op in ("load_state", "save_state"):
         result = {"status": "ok", "state_sha256": "a" * 64}
     elif op == "shutdown":
@@ -45,7 +49,10 @@ for line in sys.stdin:
 class MaceAmemGymBridgeTests(unittest.TestCase):
     def make_agent(self, **kwargs):
         return MaceAmemGymBridgeAgent(
-            {"name": "mace-test"},
+            {"name": "mace-test",
+             "llm_config": {"api_key": "must-not-cross-the-bridge",
+                            "base_url": "https://secret.invalid",
+                            "llm_model": "test-model", "temperature": 0.0}},
             command=[sys.executable, "-u", "-c", STUB_SIDECAR],
             timeout_seconds=2.0,
             **kwargs,
@@ -82,6 +89,21 @@ class MaceAmemGymBridgeTests(unittest.TestCase):
 
     def test_sidecar_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "mace_amemgym_jsonl_v1")
+
+    def test_state_paths_cannot_escape_agent_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "profile"
+            root.mkdir()
+            outside = Path(directory) / "other"
+            with self.make_agent(output_dir=root) as agent:
+                with self.assertRaises(MaceBridgeError):
+                    agent.load_state(str(outside))
+
+    def test_close_terminates_sidecar(self):
+        agent = self.make_agent()
+        process = agent._process
+        agent.close()
+        self.assertIsNotNone(process.poll())
 
     def test_bad_command_fails_closed(self):
         with self.assertRaises(MaceBridgeError):
