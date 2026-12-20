@@ -185,14 +185,14 @@ class LatticeReconfigurationTests(unittest.TestCase):
         self.assertIn("B", duplicate_ack["acknowledged_agents"])
         self.assertTrue(duplicate_ack["final_state_robust_viable"])
 
-    def test_stale_epoch_route_model_projection_and_generation_rejected(self):
+    def test_future_epoch_route_model_projection_and_generation_rejected(self):
         route = test_route("ANCHOR_A", "ANCHOR_B")
         event = next(e for e in build_events(route) if e["kind"] == "INSTALL")
         cases = [
-            ("epoch", 3, "stale_or_mismatched_epoch"),
+            ("epoch", 3, "message_epoch_ahead"),
             ("route_sha256", "0" * 64, "route_digest_mismatch"),
             ("model_sha256", "0" * 64, "model_digest_mismatch"),
-            ("generation", 1, "stale_or_mismatched_generation"),
+            ("generation", 1, "message_generation_ahead"),
             ("projection_sha256", "0" * 64, "install_projection_digest_mismatch"),
         ]
         for field, value, expected in cases:
@@ -210,8 +210,9 @@ class LatticeReconfigurationTests(unittest.TestCase):
         engine.apply(events[0])
         premature = next(e for e in events if e.get("kind") == "INSTALL" and e.get("phase") == "EXPAND")
         report = engine.apply(premature)
-        self.assertEqual(report["status"], "REJECTED_EVENT")
-        self.assertEqual(report["rejection_reason"], "install_phase_mismatch")
+        self.assertEqual(report["status"], "IN_PROGRESS")
+        self.assertEqual(report["last_ignored_reason"], "message_phase_not_current")
+        self.assertEqual(report["phase"], "NARROW")
         self.assertTrue(report["final_state_robust_viable"])
 
     def test_unknown_event_and_event_cap_are_unknown_not_success(self):
@@ -225,6 +226,114 @@ class LatticeReconfigurationTests(unittest.TestCase):
         self.assertEqual(report["status"], "UNKNOWN_PROTOCOL")
         self.assertEqual(report["rejection_reason"], "event_cap_exceeded")
         self.assertTrue(report["final_state_robust_viable"])
+
+
+    def test_ack_before_install_is_ignored_and_later_retry_completes(self):
+        route = test_route("ANCHOR_A", "ANCHOR_B")
+        events = build_events(route)
+        engine = MigrationEngine(route, local_safe)
+        engine.apply(events[0])
+        premature_ack = next(e for e in events if e.get("kind") == "ACK_RECEIVED" and e.get("agent") == "B")
+        report = engine.apply(premature_ack)
+        self.assertEqual(report["status"], "IN_PROGRESS")
+        self.assertEqual(report["last_ignored_reason"], "ack_for_uninstalled_projection")
+        self.assertEqual(report["acknowledged_agents"], [])
+        self.assertTrue(report["final_state_robust_viable"])
+        for event in events[1:]:
+            report = engine.apply(event)
+            self.assertNotEqual(report["status"], "REJECTED_EVENT")
+        self.assertEqual(engine.status, "COMPLETE")
+
+    def test_old_epoch_message_is_ignored_without_poisoning_transaction(self):
+        route = test_route("ANCHOR_A", "ANCHOR_B")
+        event = next(e for e in build_events(route) if e.get("kind") == "INSTALL")
+        engine = MigrationEngine(route, local_safe)
+        engine.apply({"kind": "LINK_UP"})
+        report = engine.apply({**event, "epoch": 0})
+        self.assertEqual(report["status"], "IN_PROGRESS")
+        self.assertEqual(report["last_ignored_reason"], "message_epoch_stale")
+        self.assertEqual(report["ignored_stale_event_count"], 1)
+        self.assertTrue(report["final_state_robust_viable"])
+
+    def test_late_duplicate_from_narrow_phase_is_ignored_during_expand(self):
+        route = test_route("ANCHOR_A", "ANCHOR_B")
+        events = build_events(route)
+        engine = MigrationEngine(route, local_safe)
+        for event in events:
+            if engine.phase == "EXPAND":
+                break
+            engine.apply(event)
+        self.assertEqual(engine.phase, "EXPAND")
+        late_duplicate = next(e for e in events if e.get("kind") == "INSTALL" and e.get("phase") == "NARROW")
+        before = engine.snapshot()["current_action_sets"]
+        after = engine.apply(dict(late_duplicate))
+        self.assertEqual(after["status"], "IN_PROGRESS")
+        self.assertEqual(after["last_ignored_reason"], "message_phase_not_current")
+        self.assertEqual(after["current_action_sets"], before)
+        self.assertTrue(after["final_state_robust_viable"])
+
+    def test_stale_previous_edge_ack_is_ignored_on_next_edge(self):
+        route = test_route("SOURCE", "TARGET", ["SOURCE", "ANCHOR_A", "ANCHOR_C", "TARGET"])
+        engine = MigrationEngine(route, local_safe)
+        for event in build_events(route):
+            engine.apply(event)
+            if engine.edge_index == 1 and engine.phase == "NARROW":
+                agent = "A"
+                projection = engine.current[agent]
+                stale = {
+                    "kind": "ACK_RECEIVED",
+                    "agent": agent,
+                    "phase": "NARROW",
+                    "epoch": engine.epoch,
+                    "edge_index": 0,
+                    "generation": engine.generations[agent],
+                    "route_sha256": route.route_sha256,
+                    "model_sha256": route.model_sha256,
+                    "allowed_actions": list(projection),
+                    "projection_sha256": route.projection_sha256(agent, projection),
+                }
+                report = engine.apply(stale)
+                self.assertEqual(report["status"], "IN_PROGRESS")
+                self.assertEqual(report["last_ignored_reason"], "message_edge_stale")
+                self.assertTrue(report["final_state_robust_viable"])
+                return
+        self.fail("did not observe the second route edge")
+
+    def test_all_narrow_install_and_ack_interleavings_are_safe(self):
+        route = test_route("ANCHOR_A", "LOCKDOWN")
+        events = build_events(route)
+        installs = [e for e in events if e.get("phase") == "NARROW" and e["kind"] == "INSTALL"]
+        acks = [e for e in events if e.get("phase") == "NARROW" and e["kind"] == "ACK_RECEIVED"]
+        self.assertEqual({e["agent"] for e in installs}, {"B", "C"})
+        for install_order in itertools.permutations(installs):
+            for ack_order in itertools.permutations(acks):
+                engine = MigrationEngine(route, local_safe)
+                engine.apply({"kind": "LINK_UP"})
+                for event in list(install_order) + list(ack_order):
+                    report = engine.apply(event)
+                    self.assertNotEqual(report["status"], "REJECTED_EVENT", (event, report))
+                    self.assertTrue(report["final_state_robust_viable"])
+                self.assertEqual(engine.status, "COMPLETE")
+
+    def test_all_expand_install_and_ack_interleavings_are_safe(self):
+        route = test_route("LOCKDOWN", "ANCHOR_A")
+        events = build_events(route)
+        prefix = [events[0]] + [e for e in events if e.get("phase") == "NARROW"]
+        expand_installs = [e for e in events if e.get("phase") == "EXPAND" and e["kind"] == "INSTALL"]
+        expand_acks = [e for e in events if e.get("phase") == "EXPAND" and e["kind"] == "ACK_RECEIVED"]
+        self.assertEqual({e["agent"] for e in expand_installs}, {"B", "C"})
+        for install_order in itertools.permutations(expand_installs):
+            for ack_order in itertools.permutations(expand_acks):
+                engine = MigrationEngine(route, local_safe)
+                for event in prefix:
+                    report = engine.apply(event)
+                    self.assertTrue(report["final_state_robust_viable"])
+                self.assertEqual(engine.phase, "EXPAND")
+                for event in list(install_order) + list(ack_order):
+                    report = engine.apply(event)
+                    self.assertNotEqual(report["status"], "REJECTED_EVENT", (event, report))
+                    self.assertTrue(report["final_state_robust_viable"])
+                self.assertEqual(engine.status, "COMPLETE")
 
     def test_all_pair_protocol_and_fault_injection_known_answers(self):
         fixture = {
