@@ -1,3 +1,9 @@
+## Version 0.2 security boundary
+
+Run input v0.1 is deprecated for benchmark claims: its candidate observations could carry their own expected relation labels, lineage status, oracle evidence and correction impact sets. v0.2 moves all gold annotations into the externally pinned dataset manifest. Candidate observations contain predictions or observed behavior only. The runtime rejects missing, extra, duplicate or task-mismatched observations.
+
+The cost-per-verified-correct calculation remains available as a low-level evaluator metric, but it is not accepted as a candidate-submitted run track. A future paired-cost leaderboard requires a separate trusted harness attestation for costs and independently verified-correct task IDs; the candidate cannot self-report its score inputs.
+
 # RER-Bench deterministic reference kernel
 
 This standalone Rust crate is the first executable slice of RER-Bench v0.2, specified in the companion research protocol.
