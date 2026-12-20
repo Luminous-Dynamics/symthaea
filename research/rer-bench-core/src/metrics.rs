@@ -98,6 +98,7 @@ impl RelationConfusionMatrix {
         expected: ClaimRelationState,
         predicted: ClaimRelationState,
     ) -> Result<(), MetricError> {
+        self.validate()?;
         let next_total = self
             .total
             .checked_add(1)
@@ -143,6 +144,7 @@ impl RelationConfusionMatrix {
     /// Macro-F1 over labels that occur in the gold set. A missed gold class
     /// receives F1=0; absent gold classes do not silently dilute the score.
     pub fn macro_f1(&self) -> Option<f64> {
+        self.validate().ok()?;
         let scores: Vec<f64> = EVALUATED_RELATIONS
             .iter()
             .map(|label| self.class_score(*label))
@@ -182,6 +184,7 @@ impl RelationConfusionMatrix {
     /// Fraction of examples for which the candidate emitted a classified
     /// relation rather than UNCLASSIFIED.
     pub fn coverage(&self) -> Option<f64> {
+        self.validate().ok()?;
         if self.total == 0 {
             return None;
         }
@@ -193,6 +196,7 @@ impl RelationConfusionMatrix {
 
     /// Error rate among non-abstained outputs; report alongside coverage.
     pub fn selective_risk(&self) -> Option<f64> {
+        self.validate().ok()?;
         let abstentions = saturating_count_sum(self.counts.values().map(|row| {
             row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0)
         }));
@@ -230,7 +234,8 @@ pub struct PerturbationRobustness {
 impl PerturbationRobustness {
     /// Validate counters after deserializing an externally supplied audit.
     pub fn validate(&self) -> Result<(), MetricError> {
-        if self.total_pairs != self.observed_pair_ids.len() as u64
+        if self.observed_pair_ids.iter().any(|pair_id| pair_id.trim().is_empty())
+            || self.total_pairs != self.observed_pair_ids.len() as u64
             || self.flipped_pairs > self.total_pairs
             || self.flipped_to_supports > self.flipped_pairs
             || self.flipped_to_refutes > self.flipped_pairs
@@ -248,6 +253,7 @@ impl PerturbationRobustness {
         baseline: ClaimRelationState,
         perturbed: ClaimRelationState,
     ) -> Result<(), MetricError> {
+        self.validate()?;
         let pair_id = pair_id.into();
         if pair_id.trim().is_empty() {
             return Err(MetricError::EmptyPairId);
@@ -294,6 +300,7 @@ impl PerturbationRobustness {
     }
 
     pub fn flip_rate(&self) -> Option<f64> {
+        self.validate().ok()?;
         (self.total_pairs > 0).then(|| self.flipped_pairs as f64 / self.total_pairs as f64)
     }
 }
