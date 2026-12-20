@@ -2,132 +2,146 @@
 
 **Status:** bounded research reference and adversarial finite-state benchmark. Not production control software.
 
-## Research contribution
+## Research question
 
-The safe-mode lattice discovers rectangular local-action envelopes whose full Cartesian products pass the KCRV verifier. This extension makes safe reconfiguration part of the certified object.
+A safe decentralized policy can become unsafe while being deployed. It is not enough for the source and target configurations to be safe independently: asynchronous per-agent installation can create a mixed configuration whose Cartesian action envelope is unsafe.
 
-A route is a sequence of already-verified safe modes. Each route edge uses two phases:
+This work treats reconfiguration as a protocol with its own state and safety invariant. The certified object is not merely an endpoint policy or a list of safe modes. It is a route through certified local-action envelopes together with a receipt-bound migration procedure that keeps every accepted deployment prefix safe.
 
-1. **NARROW:** move local projections from the source rectangle to the coordinate-wise intersection bridge.
-2. **EXPAND:** move from the bridge to the target rectangle.
+## Protocol
 
-Every accepted INSTALL checks the complete current Cartesian envelope against the KCRV world/action/outcome table. No participant may expand until every participant has acknowledged its exact bridge projection for the current route, edge, epoch, model digest, and restart generation. Every target projection must be acknowledged before advancing to the next edge.
+Each route edge is a transition from certified source rectangle S to certified target rectangle T. The coordinate-wise intersection B is the bridge.
 
-The protocol distinguishes a safe partial deployment from a completed deployment. ACK loss, a network partition, or an event cap can stall progress but never counts as confirmation.
+1. **NARROW:** install each participant's bridge projection. Every partial deployment is a subset of S.
+2. **ACK barrier:** every participant must acknowledge its exact bridge projection for the active model, route, edge, epoch, and restart generation.
+3. **EXPAND:** install target projections. Every partial deployment is a subset of T.
+4. **Target ACK barrier:** every participant must acknowledge its target projection before the next route edge can begin.
 
-## Restart proof obligation
+Every INSTALL checks the full current Cartesian envelope against the KCRV model. The verifier distinguishes safe partial progress from confirmed completion. An event cap or partition can stall progress but never implies success.
 
-Let the certified source mode be S, the target mode be T, and the coordinate-wise bridge be B = S intersect T.
+Each receipt binds the model digest, route digest, edge index, epoch, participant identity, projection digest, and restart generation. Duplicate installs preserve valid receipts. Stale or premature epoch/edge/generation/phase messages and ACKs for projections not yet installed are ignored without mutating state. Wrong model/route/projection digests and future epochs/generations are rejected. This avoids letting a harmless delayed packet poison an otherwise valid transaction.
 
-- During NARROW, each installed projection is either its source set or its bridge set. Since B_i is a subset of S_i, every mixed deployment is a subset of S and therefore remains safe.
-- During EXPAND, each installed projection is either its bridge set or its target set. Since B_i is a subset of T_i, every mixed deployment is a subset of T and therefore remains safe.
+## Restart proof
 
-Thus the restart fallback is phase-dependent:
+Let S = product(S_i), T = product(T_i), and B = product(S_i intersect T_i). All three rectangles are certified safe.
 
-- During NARROW, revert the restarted participant to its source projection.
-- During EXPAND, revert the restarted participant to its bridge projection.
+- During NARROW, each local projection is either S_i or B_i. Every mixed state is therefore a subset of S.
+- During EXPAND, each local projection is either B_i or T_i. Every mixed state is therefore a subset of T.
+- On restart during NARROW, revert the restarted participant to S_i.
+- On restart during EXPAND, revert it to B_i.
 
-The restarted participant increments its generation and invalidates old ACKs. The resume scheduler re-installs or re-attests the required projection before the barrier can advance. This proof assumes the participant can actually boot into the specified local checkpoint; no hardware persistence or crash-consistency claim is made.
+The fallback is phase-specific, increments the participant generation, and invalidates its previous acknowledgement. The verifier rechecks the resulting Cartesian envelope before continuing.
 
-## Evidence from the finite three-agent relation
+This proof is conditional on a participant actually booting into the modeled checkpoint. It is not evidence of hardware persistence, crash consistency, message authentication, Byzantine resilience, or physical actuation safety.
 
-The KCRV relation has 8 worlds and 64 world/action rows. For the constant local action-envelope projections considered by the lattice, there are 7 safe joint action vectors; only all-repair is unsafe.
+## Actual finite-fixture evidence
 
-The prior mode-lattice enumeration gives 19 safe rectangles and 342 ordered source/target pairs. This protocol layer compiles every pair to a bridge path and exercises exact ACK, loss, link, generation, and restart semantics.
+The pinned KCRV model has 8 worlds and 64 world/action rows. The existing mode lattice enumerates 27 candidate rectangles, of which 19 are robustly safe. Only the all-repair joint action is unsafe in the full fixture.
 
-The committed fixture pins the KCRV model digest and known answers for:
+Across all 342 ordered pairs of distinct safe modes:
 
-- 342 completed mode-pair transactions;
-- path lengths 1 / 2 / 3 across 138 / 180 / 24 routes;
-- 1,076 INSTALL messages and 2,248 ACK messages;
-- 4,008 event prefixes checked, with zero unsafe prefixes;
-- one lost-ACK trial for every expected ACK, all recovered;
-- restart trials at every reachable nonterminal event prefix for every participant, all recovered.
+- all 342 have a lattice route;
+- 138 have a direct bridge and 204 require intermediate modes;
+- route lengths are 1 / 2 / 3 edges for 138 / 180 / 24 pairs;
+- the current shortest-hop protocol fixture expects 1,076 INSTALLs, 2,248 ACKs, and 3,324 control messages;
+- it checks 4,008 event prefixes, expects zero unsafe prefixes, and exercises 2,248 one-at-a-time ACK-loss recoveries plus 9,972 restart-at-prefix/participant recoveries.
 
-These counts are finite fixture-specific regression targets, not general scaling claims. The authored unit suite uses a separate one-world synthetic model for fast deterministic testing. The public verifier's full-fixture command is the authoritative check against the pinned eight-world KCRV model.
+The protocol's naive-rollout negative control is exhaustive over all six agent-update orders for every ordered mode pair:
+
+- 2,052 direct asynchronous update schedules;
+- 1,668 remain safe at every prefix;
+- 384 encounter an unsafe intermediate envelope (18.7%);
+- 144 of 342 source/target pairs have at least one unsafe ordering;
+- 198 pairs are safe under all six orderings;
+- no pair is unsafe under all six orderings.
+
+These counts are fixture-specific regression targets, not general scaling claims. The authored public Python tests use a separate one-world synthetic model for fast deterministic testing. The public verifier's full-fixture command binds the protocol benchmark to the repository's eight-world fixture. Exact-head Actions status is reported separately; skipped jobs are not passes.
 
 ## Comparison with current research and industry
 
-The following are direct comparators or adjacent performance references. The tasks and guarantees differ, so these numbers must not be presented as an apples-to-apples ranking.
+These are direct comparators or adjacent performance references. Their tasks and guarantees differ, so they are not an apples-to-apples ranking.
 
-| Work | Demonstrated capability | Implication for this programme |
+| Work | Published capability | Consequence for our claims |
 |---|---|---|
-| Yang & Yoshida, *Generating Local Shields for Decentralised Partially Observable Markov Decision Processes*, PLACES 2026, DOI 10.4204/EPTCS.444.1 | Compiles a global shield process into a global Mealy shield and projects belief-style local Mealy shields. | Local shield synthesis and safe local-action projection are established work. Our current contribution is the deployment/reconfiguration protocol over certified modes, not shield synthesis itself. |
-| Adalat et al., *Contract-Based Compositional Shielding for Safe Multi-Agent Reinforcement Learning*, EUMAS 2026 / arXiv:2606.14130 | Certifies tuples of local LTL-safe obligations using circular assume-guarantee reasoning; evaluates six environments and 15 algorithmic variants. | Our action rectangles are less expressive than temporal contracts. The next paradigm shift is to make the lattice's vertices certified local contract tuples rather than static action sets. |
-| R3R, *Decentralized Multi-Agent Collision Avoidance with Infinite-Horizon Safety*, IEEE ACC 2026 / arXiv:2510.06436 | Reports asynchronous, range-limited nonlinear-agent collision avoidance with infinite-horizon guarantees and simulations up to 128 Dubins vehicles. | Our finite three-agent model is not a competitor to a physical infinite-horizon controller. A later adapter should evaluate the reconfiguration layer over R3R-like dynamics. |
-| Wei et al., *Verifiably Safe Decentralized Control via Event-Triggered Topology Switching*, arXiv:2611.23415 | Uses locally computable certificates to decide when agents reconnect/disconnect under intermittent communication while maintaining a barrier bound. | A strong comparator for communication policy. Our ACK/bridge protocol should eventually add safety-margin-triggered communication, not assume continuous connectivity. |
-| ARCS Lab MAPF results, updated November 2026 | Reports optimal/bounded-suboptimal/suboptimal MAPF methods for hundreds to thousands of agents within a minute; SILLM reports up to 10,000 agents. | Do not claim superiority in path-planning throughput. The target is safety-preserving policy/configuration migration layered over planners. |
-| EPANET-Agentic, *Water Research* 293 (2026), DOI 10.1016/j.watres.2026.125433 | Reports 100% workflow task completion/tool invocation across L-Town, C-Town, and Net3 tasks, with human oversight for critical interventions. | Workflow success is not a hydraulic safety guarantee. Our water-network lane must separately verify simulator execution, pressures, flows, reserves, and model provenance. |
+| Yang & Yoshida, *Generating Local Shields for Decentralised Partially Observable Markov Decision Processes*, PLACES 2026, DOI 10.4204/EPTCS.444.1 | Compiles a global shield process into a global Mealy machine and belief-style local Mealy shields with local safe-action outputs. | Decentralized local shield synthesis and action projection are established work. The narrower contribution here is safe migration between certified configurations. |
+| Adalat et al., *Contract-Based Compositional Shielding for Safe Multi-Agent Reinforcement Learning*, arXiv:2606.14130 (2026) | Uses tuples of local LTL-safe obligations whose conjunction implies a global specification; evaluates six environments and 15 variants. It shows that factorized permissions can exclude safe coordinated team behaviour. | Static action rectangles are less expressive than temporal contracts. A contract-mode lattice is the strongest next paradigm shift. |
+| R3R, *Decentralized Multi-Agent Collision Avoidance with Infinite-Horizon Safety*, IEEE ACC 2026, arXiv:2510.06436 | Reports asynchronous range-limited collision avoidance with infinite-horizon safety guarantees and simulations up to 128 Dubins vehicles. | Our finite three-agent model is not a competitor to continuous infinite-horizon physical control. We should test the migration protocol as a layer over such controllers. |
+| Wei et al., *Verifiably Safe Decentralized Control via Event-Triggered Topology Switching*, arXiv:2611.23415 (17 Nov 2026) | Uses locally computable certificates to reconnect before a safety bound is reached and permits disconnection after recovering a stricter margin; evaluates a quadruple-tank system. | Strong comparator for intermittent communication. Our next version should make reconnection event-triggered using certified safety margins rather than always requiring a global barrier. |
+| ARCS Lab MAPF research, updated November 2026 | Reports optimal/bounded-suboptimal/suboptimal MAPF solving for hundreds to thousands of agents within one minute; SILLM reports up to 10,000 agents and real/virtual robot validation. | We should not compete on path-planning throughput. Our target is a certified reconfiguration layer over planners and policies. |
+| EPANET-Agentic, *Water Research* 293 (1 Apr 2026), DOI 10.1016/j.watres.2026.125433 | Reports 100% workflow task completion and tool-invocation accuracy on L-Town, C-Town, and Net3 simulation tasks, with human oversight for critical interventions. | Workflow success is not a hydraulic safety proof. The water-network lane must separately verify simulator execution, pressure, flow, reserves, and model provenance. |
 
 Primary references:
 
-- Yang & Yoshida: https://doi.org/10.4204/EPTCS.444.1
+- Yang & Yoshida: https://doi.org/10.4204/EPTCS.444.1 and https://arxiv.org/abs/2604.06873
 - Adalat et al.: https://arxiv.org/abs/2606.14130
 - R3R: https://arxiv.org/abs/2510.06436 and https://github.com/MarshallVielmetti/r3r_decentralized_gatekeeper
 - Event-triggered topology switching: https://arxiv.org/abs/2611.23415
 - ARCS Lab MAPF results: https://arcs-group.github.io/mapf/
 - EPANET-Agentic: https://doi.org/10.1016/j.watres.2026.125433
 
-## Paradigm shifts and next research
+## Paradigm shifts
 
-### 1. From action masks to certified local contracts
+### 1. From static action masks to local temporal contracts
 
-A static action set cannot express promises such as "agent B remains in a yield state until agent A clears the corridor." Contract-based shielding demonstrates that such commitments can recover safe coordinated behaviours that unilateral masks discard.
+A static action set cannot express commitments such as "agent B yields until agent A clears a corridor." Contract-based shielding shows how a tuple of local temporal obligations can certify global behaviour that independent local masks would reject.
 
-Next: represent each lattice vertex as a tuple of local temporal obligations, with a product automaton and a global safety proof. The lattice edge then becomes a contract reconfiguration, not merely a set intersection. Certification must establish that the conjunction of local obligations implies the global safety specification.
+Next research: make each lattice vertex a tuple of local LTL obligations (or compact automata), prove that their conjunction implies the global safety property, and migrate between contract tuples with the same bridge-and-ACK discipline. The central challenge becomes assume-guarantee composition and safe contract replacement, not just action-set intersection.
 
-### 2. From safe endpoints to safe reconfiguration traces
+### 2. From policy deployment to a verifiable reconfiguration automaton
 
-A rollout is a dynamical system in its own right. Its state includes each participant's installed contract, current phase, epoch, generation, and valid receipts. The safety property must hold over every prefix of that reconfiguration trace.
+The reconfiguration protocol has state: installed local contracts, current phase, epoch, edge, restart generations, valid receipts, and connectivity. It deserves its own formal model. The next step is a TLA+/PlusCal or equivalent state-machine specification, then conformance tests that compare generated traces against the Python reference checker.
 
-This PR provides the finite-state reference for that idea. Later work should formalize the protocol in TLA+, PlusCal, or an equivalent model checker and compare the implementation trace semantics against the formal model.
+### 3. From fixed barriers to event-triggered communication
 
-### 3. From fixed barriers to certificate-driven communication
+The current all-participant barrier is deliberately conservative. Combine local safety-margin certificates with a reconnect-before-boundary rule. An agent should communicate when its certificate predicts that the current partial configuration is approaching the boundary of its certified envelope, not simply on a fixed schedule. Compare directly against event-triggered topology-switching and R3R; do not trade safety for a communication-rate headline.
 
-The current protocol uses an all-participant bridge barrier. This is deliberately conservative. A later design may use locally computed safety margins to decide when a participant needs to reconnect, while preserving the same no-unsafe-prefix invariant. Compare against event-triggered topology-switching work; do not trade safety for a communication-rate headline.
+### 4. From shortest-hop routes to multiobjective route synthesis
 
-### 4. From exhaustive rectangle enumeration to compositional and symbolic synthesis
+A shortest path in number of mode edges need not minimize installations, acknowledgement traffic, recovery work, or temporary utility loss. Add weighted route objectives:
+- projection installations and ACKs;
+- expected reconnect and retry costs under a declared communication model;
+- temporary loss of service progress while narrowed;
+- restart recovery cost;
+- risk margin and distance from the unsafe boundary.
 
-The number of candidate rectangles is:
+Publish the Pareto frontier and preserve deterministic tie-breaking. Every selected path must still pass all edge and prefix checks.
 
-\[
-\prod_i (2^{|A_i|}-1).
-\]
+### 5. From exhaustive rectangles to compositional symbolic synthesis
 
-The current three-agent/two-action instance is small. Measure state-space growth before claiming scalability. Explore BDD/MDD representations, SAT/SMT encodings, assume-guarantee decomposition, and conflict-directed search. Any abstraction must retain independently checkable counterexamples and fail closed when incomplete.
+The candidate rectangle count is product_i(2^|A_i| - 1). The current three-agent/two-action case is small. Measure state-space growth before claiming scalability. Explore SAT/SMT, BDD/MDD, conflict-directed search, and assume-guarantee decomposition. Abstractions must preserve checkable counterexamples; caps must produce UNKNOWN, never a truncated success.
 
-### 5. From Boolean safety to useful safe behaviour
+### 6. From Boolean safety to useful certified behaviour
 
-Measure how much of the safe joint-action relation the certified contract library makes available, not just whether at least one safe mode exists. Optimise retained progress/reward, worst-case service, mode count, migration cost, and communication cost subject to zero unsafe accepted prefixes.
+Measure the fraction of the robustly safe joint-action relation retained by the certified contract library, worst-case service progress, and regret to a centralized safe upper bound. Optimize utility only subject to zero unsafe accepted prefixes. Do not conflate expected reward with hard safety.
 
-## Benchmark plan and targets
+## Benchmark contract and targets
 
-| Dimension | Required measurement | Initial target |
+| Dimension | Measurement | Target |
 |---|---|---|
-| Hard safety | Unsafe accepted prefixes; false safe certificates | 0 across exhaustive finite fixtures and negative controls |
-| Completeness | Safe joint-action coverage by certified modes/contracts | 100% on enumerable fixtures; report uncovered safe vectors |
-| Reconfiguration | Completed routes / all safe ordered pairs | 100% under the stated delivery schedule |
-| Fault tolerance | ACK loss, duplicate/reordered events, partitions, stale epochs, restart in both phases | 0 unsafe prefixes; all recoverable cases resume; unresolved cases remain safely partial |
-| Coordination cost | INSTALL, ACK, retry, restart, and reconnect counts | Report separately; minimise without weakening safety |
-| Runtime | Enumeration time, route compile time, verifier p50/p95, memory | Establish a pinned-hardware baseline before setting SOTA claims |
-| Scale | Agents, actions/agent, local observation classes, worlds, outcomes, candidate rectangles | First exact target: 10 agents × 2 actions; next: 6 agents × 3 actions; publish caps and UNKNOWN outcomes |
-| Utility | Retained safe progress/reward and regret to centralised safe upper bound | No hidden safety/utility trade-off; compare paired runs with 95% CIs |
-| Reproducibility | Model/route/projection digests, fixture version, exact test command, independent checker | 100% of reported runs carry reproducible evidence |
+| Hard safety | Unsafe accepted prefixes; false safe certificates | 0 across exhaustive finite fixtures and mutation negatives |
+| Safe-action coverage | Safe joint vectors represented by at least one certified mode/contract | 100% on fully enumerable fixtures; report uncovered safe vectors |
+| Migration completeness | Completed routes / all safe ordered mode pairs | 100% under the declared eventual-delivery schedule |
+| Asynchronous robustness | ACK loss, duplicates, stale/out-of-order messages, partitions, restart in both phases | 0 unsafe prefixes; all recoverable cases resume; unresolved cases remain safely partial |
+| Communication | INSTALL, ACK, retry, reconnect, and restart counts, reported separately | Minimize without weakening safety |
+| Runtime | Enumeration, route compilation, safety oracle p50/p95, peak memory | Establish pinned-hardware baseline before an industry comparison |
+| Scale | Agents, actions/agent, observations, worlds, outcomes, rectangles and explored transitions | First exact scale gates: 10 agents x 2 actions and 6 agents x 3 actions; publish UNKNOWN when caps are reached |
+| Utility | Worst-case service/reward retained and regret to centralized safe upper bound | Report the safety/utility frontier rather than a single score |
+| Reproducibility | Model/route/projection digests, fixture version, exact command, independent evidence | 100% of reported runs carry reproducible inputs and receipts |
 
-For stochastic control/MARL evaluations, use matched environment seeds, paired bootstrap 95% confidence intervals, Holm correction for multiple comparisons, and leave-one-seed-out analysis. Safety counterexamples are reported exactly; do not average away a violation.
+For stochastic MARL/control evaluations use matched seeds, paired bootstrap 95% confidence intervals, Holm correction for multiple comparisons, and leave-one-seed-out sensitivity. Do not average away a hard safety violation.
 
-## Baselines required before any superiority claim
+## Required baselines
 
-1. Static certified mode with no migration.
-2. Naive asynchronous per-agent update.
-3. Atomic/barrier global switch.
-4. Existing anchor-only handoff.
+1. Static certified source mode (no migration).
+2. Naive asynchronous direct per-agent endpoint installation (all agent orders).
+3. Atomic/barrier global switch (explicitly label the atomicity assumption).
+4. Anchor-only handoff.
 5. Shortest-hop lattice route.
-6. Minimum-message / minimum-install route.
+6. Minimum-install and minimum-message routes.
 7. Always-LOCKDOWN fallback.
-8. Centralised joint shield / central safe upper bound where available.
-9. Factorised local shield and contract-based shield where their assumptions match the environment.
-10. For physical MAPF, an applicable R3R or standard MAPF planner baseline; for WDNs, EPANET/optimisation and validated control baselines.
+8. Centralized joint shield / centralized safe upper bound where available.
+9. Factorized local shield and contract-based shield where assumptions match.
+10. For physical motion: R3R and applicable MAPF baselines. For water networks: EPANET/optimization and validated hydraulic control baselines.
 
 ## Running
 
@@ -136,4 +150,4 @@ From the benchmark root:
     python reference/verify_lattice_reconfiguration.py
     python -m unittest discover -s reference -p 'test_lattice_reconfiguration.py' -v
 
-No runtime control path is changed by this research PR.
+No production runtime or physical controller is modified by this research PR.
