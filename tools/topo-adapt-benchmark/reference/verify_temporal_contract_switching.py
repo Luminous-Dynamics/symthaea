@@ -154,12 +154,6 @@ def mask_product_is_safe(
     return True
 
 
-        _, safe = transition(order, state, joint)
-        if not safe:
-            return False
-    return True
-
-
 class ProtocolTransaction:
     """Small deterministic transaction model with epoch/generation fencing."""
 
