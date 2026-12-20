@@ -1,0 +1,375 @@
+{
+  "schema_version": "topo_adapt_safe_mode_handoff_v0_1",
+  "description": "Finite KCRV-backed acknowledged hold-anchor switching under intermittent connectivity and restart.",
+  "model_binding": {
+    "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c"
+  },
+  "initial_epoch": 1,
+  "projection_catalog": {
+    "HOLD_ONLY": {
+      "allowed_actions": [
+        "hold"
+      ],
+      "sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51"
+    },
+    "ALLOW_REPAIR": {
+      "allowed_actions": [
+        "hold",
+        "repair"
+      ],
+      "sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698"
+    }
+  },
+  "target_modes": {
+    "ANCHOR_A": {
+      "projection_by_agent": {
+        "A": "HOLD_ONLY",
+        "B": "ALLOW_REPAIR",
+        "C": "ALLOW_REPAIR"
+      }
+    },
+    "ANCHOR_B": {
+      "projection_by_agent": {
+        "A": "ALLOW_REPAIR",
+        "B": "HOLD_ONLY",
+        "C": "ALLOW_REPAIR"
+      }
+    },
+    "ANCHOR_C": {
+      "projection_by_agent": {
+        "A": "ALLOW_REPAIR",
+        "B": "ALLOW_REPAIR",
+        "C": "HOLD_ONLY"
+      }
+    },
+    "LOCKDOWN": {
+      "projection_by_agent": {
+        "A": "HOLD_ONLY",
+        "B": "HOLD_ONLY",
+        "C": "HOLD_ONLY"
+      }
+    }
+  },
+  "catalog_sha256": "e006c6c20f28845d4f5fc604b9e8d8f79a6a87e460516c2d0fdc64b5fb19ab87",
+  "traces": [
+    {
+      "id": "anchor_a_to_anchor_b_handoff",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "projection_id": "ALLOW_REPAIR",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "C",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "target_reached": true,
+        "fully_confirmed": true,
+        "final_state_robust_viable": true,
+        "unsafe_transition_count": 0
+      }
+    },
+    {
+      "id": "release_before_replacement_anchor_ack",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "projection_id": "ALLOW_REPAIR",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "rejection_reason": "replacement_anchor_not_acknowledged"
+      }
+    },
+    {
+      "id": "lost_replacement_anchor_ack_blocks_release",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_LOST",
+          "agent": "B",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "projection_id": "ALLOW_REPAIR",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "ack_lost_count": 1,
+        "rejection_reason": "replacement_anchor_not_acknowledged"
+      }
+    },
+    {
+      "id": "partition_after_replacement_anchor_ack",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "SAFE_PARTIAL",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "projection_by_agent": {
+          "A": "HOLD_ONLY",
+          "B": "HOLD_ONLY",
+          "C": "ALLOW_REPAIR"
+        }
+      }
+    },
+    {
+      "id": "restart_invalidates_anchor_ack_until_reattestation",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "RESTART",
+          "agent": "B"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 1
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "projection_id": "ALLOW_REPAIR",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "C",
+          "projection_sha256": "63ed31b220374f3dec6efa9211a56b0e04e14955f2caa5f3f4435e1209c69698",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "target_reached": true,
+        "fully_confirmed": true,
+        "final_state_robust_viable": true,
+        "generation_by_agent": {
+          "A": 0,
+          "B": 1,
+          "C": 0
+        }
+      }
+    },
+    {
+      "id": "stale_projection_ack_rejected",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "projection_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "epoch": 2,
+          "generation": 0
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "rejection_reason": "stale_or_mismatched_projection_ack"
+      }
+    },
+    {
+      "id": "install_while_disconnected_rejected",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_B",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "projection_id": "HOLD_ONLY",
+          "projection_sha256": "7f418e8f98bd2da39cbfcaeb751afaa3fbf3a5aa7c415de1bc7ebf0801298d51",
+          "epoch": 2,
+          "generation": 0
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "rejection_reason": "install_requires_link_up"
+      }
+    },
+    {
+      "id": "restart_to_hold_is_restrictive",
+      "initial_mode_id": "ANCHOR_A",
+      "target_mode_id": "ANCHOR_A",
+      "epoch": 2,
+      "events": [
+        {
+          "kind": "RESTART",
+          "agent": "B"
+        }
+      ],
+      "expected": {
+        "status": "SAFE_PARTIAL",
+        "target_reached": false,
+        "fully_confirmed": false,
+        "final_state_robust_viable": true,
+        "projection_by_agent": {
+          "A": "HOLD_ONLY",
+          "B": "HOLD_ONLY",
+          "C": "ALLOW_REPAIR"
+        }
+      }
+    }
+  ]
+}
