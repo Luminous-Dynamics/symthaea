@@ -381,6 +381,10 @@ def verify_mode_lattice(
     direct_bridge_pairs = no_direct_bridge_pairs = reachable_pairs = disconnected_pairs = 0
     maximum_distance = 0
     all_partial_states_safe = True
+    total_edges_across_routes = 0
+    total_narrowing_installs = 0
+    total_expansion_installs = 0
+    route_install_histogram: dict[str, int] = {}
     pair_receipt_digest_inputs = []
 
     for source_id in sorted(modes_by_id):
@@ -408,6 +412,11 @@ def verify_mode_lattice(
             maximum_distance = max(maximum_distance, distance)
             histogram[str(distance)] = histogram.get(str(distance), 0) + 1
             all_partial_states_safe = all_partial_states_safe and route["all_partial_states_safe"]
+            total_edges_across_routes += distance
+            total_narrowing_installs += route["total_narrowing_installs"]
+            total_expansion_installs += route["total_expansion_installs"]
+            route_installs = route["total_narrowing_installs"] + route["total_expansion_installs"]
+            route_install_histogram[str(route_installs)] = route_install_histogram.get(str(route_installs), 0) + 1
             pair_receipt_digest_inputs.append({
                 "source_mode_id": source_id,
                 "target_mode_id": target_id,
@@ -432,6 +441,13 @@ def verify_mode_lattice(
         "disconnected_pair_count": disconnected_pairs,
         "maximum_shortest_path_edges": maximum_distance,
         "path_length_histogram": dict(sorted(histogram.items(), key=lambda item: int(item[0]))),
+        "total_edges_across_routes": total_edges_across_routes,
+        "total_narrowing_installs": total_narrowing_installs,
+        "total_expansion_installs": total_expansion_installs,
+        "total_projection_installs": total_narrowing_installs + total_expansion_installs,
+        "maximum_projection_installs_per_route": max((int(k) for k in route_install_histogram), default=0),
+        "route_projection_install_histogram": dict(sorted(
+            route_install_histogram.items(), key=lambda item: int(item[0]))),
         "all_transition_partials_safe": all_partial_states_safe,
         "pair_receipts_sha256": canonical_digest(pair_receipt_digest_inputs),
         "oracle_cache_entry_count": len(oracle._cache),
