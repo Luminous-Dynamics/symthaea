@@ -57,8 +57,12 @@ Required suite:
 
 - same-VLAN unicast, broadcast, multicast and ARP between every relevant pair of user ports, including the 1G RJ45 path where externally accessible;
 - identify and electrically qualify the 1G FPC interface before using it as a traffic port; until then, record it as vendor-documented and not exercised;
-- tagged customer VLANs and untagged/PVID behavior;
+- tagged/tagged, tagged/untagged and untagged/PVID behavior across the full ingress/egress port-role matrix;
 - multiple concurrent VLANs, including a VLAN without a router L3 interface;
+- 802.1Q single-tag, 802.1ad single-tag, 802.1Q outer + 802.1ad inner QinQ, and the reverse stack only where exact hardware/driver supports it;
+- LAG member loss/rejoin and VLAN behavior across LAG failover where supported;
+- runtime tag-protocol change, DSA tagger reconfiguration, cold/warm reboot and firmware/driver transition;
+- separately label the #26882 merged management-tag fix and any later mixed-tag/QinQ follow-on commit; freeze exact source commits for each run;
 - inter-VLAN isolation and explicit routed inter-VLAN policy;
 - VLAN-aware bridge FDB learning, ageing, flush and MAC move;
 - 802.1Q and, where supported, 802.1ad stacked tags;
@@ -67,7 +71,7 @@ Required suite:
 - reboot persistence of VLAN and port configuration;
 - management-tag insertion/removal behavior for DSA taggers.
 
-Regression anchor: reproduce the historical Pro 8X symptom where router-local VLAN reachability succeeds but host-to-host ARP on the same tagged VLAN fails. A pass requires host-to-host ARP and data-plane delivery, not just ping to the router.
+Regression anchor: reproduce the #25979 symptom where router-local VLAN reachability succeeds but host-to-host ARP on the same tagged VLAN fails. The issue author reported an earlier proposed patch variant physically tested on an 8X on 2026-10-26 for VLAN 70, tagged VLAN 50 and untagged LAN; this is historical evidence for that particular patch/test subset only. The later PR #26882 final revision was built for a Pro 4E and addressed management-tag handling; its description listed mixed VLAN-aware egress as separate follow-on work. Its later discussion records an 802.1Q-outer / 802.1ad-inner QinQ egress case still needing physical regression. Therefore the final merged commit and mixed-tag combinations must be tested on the exact 8X hardware tuple; do not reuse the earlier 8X test as a pass.
 
 For each VLAN case, independently verify:
 1. expected ingress tag at the physical port;
