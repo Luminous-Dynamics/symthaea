@@ -149,7 +149,7 @@ The following is the proposed common envelope. Domain-specific payload schemas a
   },
   "integrity": {
     "canonicalization": "RFC8785",
-    "envelope_digest": {
+    "payload_digest": {
       "algorithm": "sha-256",
       "value": "..."
     },
@@ -179,16 +179,18 @@ A draft may lack verification or external authority, but it must say so explicit
 
 ### 4.2 Artifact storage and hashing
 
-- Hash file bytes independently of the record envelope.
-- Hash the canonicalized envelope separately.
+- Hash file bytes independently of the record payload.
+- Construct the signed payload by removing the complete top-level `integrity` member from the record. Canonicalize the remaining object with RFC 8785.
+- Compute `payload_digest` as SHA-256 over `UTF-8("AERO-COMMONS-EVIDENCE-V0.1\\0") || canonical_payload_bytes`.
+- Sign those same domain-separated payload bytes. The digest and signature list are stored in `integrity`, but the `integrity` member is never included in the payload being hashed or signed; this avoids self-reference.
+- Verify the stored digest against the reconstructed payload before checking signatures. Verify each signature against the exact domain-separated payload bytes and a key whose scope, validity, delegation and revocation state are independently resolved.
 - Use a maintained cryptographic implementation; do not implement signature or hashing primitives ad hoc.
 - A URI locates bytes; the digest verifies that the bytes match the referenced artifact.
 - Support offline export of complete manifests and artifacts for audit and long-term retention.
 - Treat filename, timestamp, repository path, and mutable URL as metadata, not content identity.
-- Use domain separation for signed statements and bind signatures to the schema/version and record digest.
 - Keep key ownership, revocation, delegation and trust roots external to a raw hash.
 
-RFC 8785 canonical JSON is a proposed canonicalization baseline for JSON envelopes. Domain-specific binary artifacts retain their original byte-level digests.
+RFC 8785 canonical JSON is applied to the payload view (the record with `integrity` removed), not to a self-containing envelope digest. Domain-specific binary artifacts retain their original byte-level digests. The exact canonical payload and domain prefix are versioned contract inputs.
 
 ## 5. Status semantics
 
