@@ -13,8 +13,8 @@ pub use baselines::{BaselineError, GreedyManhattanCandidate, RandomLegalCandidat
 mod candidate;
 pub use candidate::{
     CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput,
-    CandidateTaskOntology, DecisionValidationError,
-    FeatureForecast, ForecastMass, ForecastValue, InteractiveCandidate, validate_decision,
+    CandidateTaskOntology, DecisionValidationError, FeatureForecast, ForecastMass, ForecastValue,
+    InteractiveCandidate, validate_decision,
 };
 
 pub mod evaluator;
@@ -31,9 +31,8 @@ pub use hidden_mechanics::{
 
 mod partial_map;
 pub use partial_map::{
-    ExploreAction, ExploreGame, ExploreMemory, ExploreMemoryError, ExploreObservation,
-    ExploreSpec, ExploreSpecError, ExploreState, ExploreStepError, ExploreTransition,
-    ObservedCell,
+    ExploreAction, ExploreGame, ExploreMemory, ExploreMemoryError, ExploreObservation, ExploreSpec,
+    ExploreSpecError, ExploreState, ExploreStepError, ExploreTransition, ObservedCell,
 };
 
 mod prerequisites;
@@ -50,8 +49,7 @@ pub use resource_chain::{
 
 mod sokoban;
 pub use sokoban::{
-    SokobanGame, SokobanSpec, SokobanSpecError, SokobanState, SokobanStepError,
-    SokobanTransition,
+    SokobanGame, SokobanSpec, SokobanSpecError, SokobanState, SokobanStepError, SokobanTransition,
 };
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -400,7 +398,8 @@ impl Trace {
     }
 
     pub fn record(&mut self, game: &mut Game, action: Action) -> Result<Transition, TraceError> {
-        let sequence = u32::try_from(self.events.len()).map_err(|_| TraceError::SequenceOverflow)?;
+        let sequence =
+            u32::try_from(self.events.len()).map_err(|_| TraceError::SequenceOverflow)?;
         let before = game.state();
         let transition = game.step(action).map_err(TraceError::Step)?;
         self.events.push(Event {
@@ -742,20 +741,9 @@ mod tests {
 
     #[test]
     fn exact_oracle_reports_unreachable_goal() {
-        let cells = vec![
-            Cell::Floor,
-            Cell::Wall,
-            Cell::Goal,
-        ];
-        let spec = GridSpec::new(
-            3,
-            1,
-            cells,
-            Position::new(0, 0),
-            Position::new(2, 0),
-            10,
-        )
-        .expect("valid but unsolvable map");
+        let cells = vec![Cell::Floor, Cell::Wall, Cell::Goal];
+        let spec = GridSpec::new(3, 1, cells, Position::new(0, 0), Position::new(2, 0), 10)
+            .expect("valid but unsolvable map");
         assert_eq!(optimal_path(&spec), None);
     }
 
