@@ -34,6 +34,13 @@ From the repository root:
 
 ```bash
 cargo run --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --example run_f6_symthaea_cohort
+
+For a larger deterministic repeated-task cohort with 20 selected tasks per hidden-world category (North, East and OOD), pass `60`:
+```bash
+cargo run --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --example run_f6_symthaea_cohort -- 60
+```
+
+The CSV includes per-decision mean latency, cognitive telemetry means, untrusted/surprise/gate-blocked cycle counts, raw Symthaea planner indices (left unmapped), and adapter action-readout sources. The 60-task run remains a single-map F6 repeated-task evaluation, not cross-family generalization or a sealed blind benchmark.
 ```
 
 The example generates a deterministic 6-task balanced F6 smoke cohort (including the sealed no-gate OOD schedule), regenerates/audits its sealed evaluator artifacts, then executes four candidate systems per task. It prints task-level CSV. The evaluator's hidden truth and signing key are not passed through CandidateInput or CandidateFeedback.
