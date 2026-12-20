@@ -780,7 +780,7 @@ pub fn analyze_decision_value_v1(
         return Err(DecisionValueRejectV1::InsufficientTaskClusters);
     }
     let task_families: BTreeSet<&str> = task_ids.values()
-        .map(|(_task, family)| family.as_str())
+        .map(|(_root, _task, family)| family.as_str())
         .collect();
 
     let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
