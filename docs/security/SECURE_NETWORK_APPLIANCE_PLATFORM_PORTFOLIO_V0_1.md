@@ -75,6 +75,25 @@ Published hardware properties include:
 
 The platform vendor advertises an overall 36 Gbit/s Wi-Fi 7 platform capability. This is a platform marketing/design figure, not measured throughput for a particular BPI-R4 configuration. Do not use it as an acceptance result.
 
+### Higher-capacity variant — BPI-R4 Pro 8X / 4E
+
+The BPI-R4 Pro family should be considered alongside the original R4 rather than treating all MT7988 boards as one hardware profile.
+
+The manufacturer's published 8X configuration lists:
+- MediaTek MT7988A / Filogic 880;
+- 8 GB DDR4;
+- 8 GB eMMC and 256 MB SPI NAND;
+- one 10G SFP+ WAN and one 10G RJ45 WAN combo interface;
+- one 10G SFP+ LAN and one 10G RJ45 LAN combo interface;
+- four 2.5G RJ45 LAN ports;
+- additional 1G and expansion interfaces.
+
+The 4E and 8X variants are distinct board configurations. Current upstream OpenWrt source contains device definitions for both BPI-R4 Pro 4E and BPI-R4 Pro 8X. This establishes that device support is represented in the current upstream source tree; it does not establish that every release image, PHY configuration, switch-firmware path, or feature works identically.
+
+The Pro 8X also exposes a specific component-supply-chain issue: the MXL862xx switch path uses a dedicated driver, and current board-support discussion says the switch firmware package is not included in the ordinary OpenWrt image and must be obtained separately. The exact firmware binary, source provenance, signature verification, updater, version, downgrade behavior, and runtime identity need to be frozen and audited. A file name containing "signed" or a vendor signature alone is not a complete independent trust proof.
+
+**Qualification implication:** BPI-R4 Pro 8X may be the stronger high-port-count networking candidate, but the MXL switch firmware and combo-port configuration are part of the DUT's trusted computing base and benchmark identity. Include the switch firmware in every build/config digest and component coverage matrix.
+
 **What it is good for**
 
 - 10GbE SFP routing and switching experiments;
@@ -217,6 +236,9 @@ A custom integrated root of trust is a later possibility, not a prerequisite for
 - OpenWrt One official board documentation: https://docs.banana-pi.org/en/OpenWRT-One/BananaPi_OpenWRT-One
 - OpenWrt One manufacturer information: https://www.banana-pi.com/en/bananapi-router/173.html
 - BPI-R4 official hardware documentation: https://docs.banana-pi.org/en/BPI-R4/BananaPi_BPI-R4
+- BPI-R4 Pro 8X / 4E official hardware documentation: https://docs.banana-pi.org/en/BPI-R4_Pro/BananaPi_BPI-R4_Pro
+- Upstream OpenWrt BPI-R4 Pro 4E / 8X device definitions: https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk
+- BPI-R4 Pro MXL switch firmware discussion: https://forum.banana-pi.org/t/bpi-r4-pro-mainline-openwrt/26162/198
 - MediaTek BPI-R4 U-Boot/ATF flashing guide: https://github.com/mediatek/mtk-openwrt-feeds/blob/main/autobuild/unified/doc/Flash_BananaPi_BPI-R4.md
 - MediaTek OpenWrt 25.12 platform/bootloader guide: https://github.com/mediatek/mtk-openwrt-feeds/blob/main/autobuild/unified/doc/MediaTek_OpenWrt_2512_User_Guide.md
 - BPI-R4 getting started: https://docs.banana-pi.org/en/BPI-R4/GettingStarted_BPI-R4
