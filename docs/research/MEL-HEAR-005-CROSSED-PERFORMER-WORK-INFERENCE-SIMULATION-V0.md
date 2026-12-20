@@ -166,3 +166,20 @@ where N is the number of observed work-performer cells. A two-sided Student-t in
 - The next inferential research comparison is a design-appropriate multiway wild-cluster bootstrap and CR2/CR3-style small-sample methods, checked against an independently implemented oracle. Do not simply add a lint-suppressed or loosely named implementation.
 
 The exact research source is research/mel-hear-005/simulate_unbalanced_small_axis.py; retained output is research/mel-hear-005/unbalanced-small-axis-v0.json. Local version: Python 3.13.5 / NumPy 2.3.5. Exact repository replay is a separate workflow check.
+
+
+## Fail-closed sampling-design classifier — research tooling v1
+
+Added a dependency-free structural classifier and standard-library tests:
+
+- classify a panel as work-disjoint, nested sessions within work, crossed work×performer, crossed additional session axis, ensemble/set-valued membership, or insufficiently identified;
+- reject missing/duplicate record IDs, missing work/performer/session locators, malformed performer sets, and unexpected schema keys;
+- canonicalize record and performer order before computing a design digest;
+- never treat a digest-shaped locator as identity authentication;
+- never authorize a population interval from structural metadata alone.
+
+The classifier recommends a candidate profile but always sets population-interval eligibility to false. Work-disjoint or nested-session structure is only a candidate for #14019's source-work profile when independent-work sampling is established externally. Crossed performers map to the still-research-only crossed profile; shared session axes and ensemble membership remain descriptive-only until their estimands and inferential methods are separately qualified.
+
+Nine standard-library tests cover work-disjoint, nested, crossed performer, crossed session, ensemble membership, missing session, duplicate record ID, row-order invariance, and the digest-versus-authentication boundary.
+
+This is a research intake tool, not a production identity or consent verifier.
