@@ -136,7 +136,6 @@ impl F6FreshChallengeBatch {
     pub fn manifest(&self) -> &F6FreshGenerationManifest {
         &self.manifest
     }
-
 }
 
 /// A challenge bundle whose public packet, sealed oracle and manifest have
