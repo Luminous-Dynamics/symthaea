@@ -452,9 +452,33 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
     }
     require_nonblank(&input.run_id)?;
     validate_candidate_descriptor(&input.candidate)?;
-    if !input.dataset_manifest.is_object()
-        || !is_sha256_hex(&input.dataset_manifest_sha256)
-    {
+    let manifest_object = input
+        .dataset_manifest
+        .as_object()
+        .ok_or(RunError::DatasetManifestMismatch)?;
+    const MANIFEST_KEYS: [&str; 10] = [
+        "dataset_id",
+        "version",
+        "split",
+        "task_ids",
+        "relation_gold",
+        "lineage_gold",
+        "evidence_order_gold",
+        "oracle_evidence_gold",
+        "correction_gold",
+        "artifact_integrity_gold",
+    ];
+    if manifest_object.keys().any(|key| !MANIFEST_KEYS.contains(&key.as_str())) {
+        return Err(RunError::InvalidGoldManifest);
+    }
+    for key in ["dataset_id", "version", "split"] {
+        let value = manifest_object
+            .get(key)
+            .and_then(Value::as_str)
+            .ok_or(RunError::DatasetManifestMismatch)?;
+        require_nonblank(value)?;
+    }
+    if !is_sha256_hex(&input.dataset_manifest_sha256) {
         return Err(RunError::InvalidSha256);
     }
     if digest_json(&input.dataset_manifest)? != input.dataset_manifest_sha256 {
@@ -1152,6 +1176,21 @@ mod tests {
             evaluate_run(&bytes),
             Err(RunError::GoldObservationMismatch)
         );
+    }
+
+    #[test]
+    fn manifest_required_metadata_and_unknown_keys_fail_closed() {
+        let mut input = example_input();
+        input.dataset_manifest["publisher_note"] = serde_json::Value::String("not in schema".into());
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::InvalidGoldManifest));
+
+        let mut input = example_input();
+        input.dataset_manifest["dataset_id"] = serde_json::Value::String(" ".into());
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::EmptyRequiredField));
     }
 
     #[test]
