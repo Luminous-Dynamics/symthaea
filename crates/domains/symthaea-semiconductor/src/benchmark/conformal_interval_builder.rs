@@ -224,13 +224,11 @@ fn calibration_score(
     prediction: &ConformalIntervalInputV1,
     tracking: &mut CalibrationScoreTrackingV1<'_>,
 ) -> Result<ConformalCalibrationScoreV1, ConformalSetBuildReasonV1> {
-    let CalibrationScoreTrackingV1 {
-        used_labels,
-        used_revisions,
-        used_events,
-        used_samples,
-        expected_policy_sha256,
-    } = tracking;
+    let used_labels = &mut *tracking.used_labels;
+    let used_revisions = &mut *tracking.used_revisions;
+    let used_events = &mut *tracking.used_events;
+    let used_samples = &mut *tracking.used_samples;
+    let expected_policy_sha256 = tracking.expected_policy_sha256;
     let report = &sample.eligibility_report;
     if sample.schema != CONFORMAL_CALIBRATION_SAMPLE_SCHEMA_V1
         || report.schema != "luminous.semi-bench.label-consumption-report.v1"
