@@ -216,7 +216,8 @@ fn is_sha256_hex(value: &str) -> bool {
 }
 
 fn digest_json(value: &Value) -> Result<String, RunError> {
-    let bytes = serde_json::to_vec(value).map_err(|error| RunError::InvalidJson(error.to_string()))?;
+    let bytes = serde_json::to_vec(value)
+        .map_err(|error| RunError::InvalidJson(error.to_string()))?;
     Ok(sha256_hex(&bytes))
 }
 
@@ -619,6 +620,7 @@ mod tests {
                 must_preserve: BTreeSet::from(["claim-b".to_owned()]),
                 observed_invalidated: BTreeSet::from(["claim-a".to_owned()]),
             }],
+            paired_baseline: None,
             paired_cost_comparison: None,
         }
     }
