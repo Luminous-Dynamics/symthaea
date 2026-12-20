@@ -677,6 +677,57 @@ mod tests {
     }
 
     #[test]
+    fn paired_cost_track_uses_exact_tasks_and_the_run_budget_profile() {
+        let mut input = example_input();
+        let task_ids = BTreeSet::from(["task-1".to_owned(), "task-2".to_owned()]);
+        let budget_hash = input.candidate.budget_profile_sha256.clone();
+        input.paired_cost_comparison = Some(CostEfficiencyComparison {
+            matched_task_count: 2,
+            baseline_task_ids: task_ids.clone(),
+            candidate_task_ids: task_ids,
+            baseline_budget_profile_sha256: budget_hash.clone(),
+            candidate_budget_profile_sha256: budget_hash,
+            baseline_verified_correct_task_ids: BTreeSet::from(["task-1".to_owned()]),
+            candidate_verified_correct_task_ids: BTreeSet::from(["task-1".to_owned()]),
+            baseline_total_cost_microusd: 1_000_000,
+            candidate_total_cost_microusd: 750_000,
+            baseline_verified_correct: 1,
+            candidate_verified_correct: 1,
+        });
+
+        let bytes = serde_json::to_vec(&input).unwrap();
+        let score = evaluate_run(&bytes).unwrap();
+        let cost = score.report.cost_efficiency.as_ref().unwrap();
+        assert!(cost.candidate_quality_noninferior);
+        assert!(cost.qualifies_for_25pct_saving);
+        assert_eq!(cost.savings_fraction, Some(0.25));
+
+        let mut mismatched = input;
+        let other_budget_hash = "a".repeat(64);
+        let cost = mismatched.paired_cost_comparison.as_mut().unwrap();
+        cost.baseline_budget_profile_sha256 = other_budget_hash.clone();
+        cost.candidate_budget_profile_sha256 = other_budget_hash;
+        let bytes = serde_json::to_vec(&mismatched).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::InvalidTaskSet));
+    }
+
+    #[test]
+    fn run_schema_file_is_valid_json_and_matches_the_runtime_version() {
+        let schema: Value = serde_json::from_str(include_str!(
+            "../schemas/rer-bench-run-v0.1.schema.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            schema["properties"]["schema_version"]["const"],
+            RUN_SCHEMA_VERSION
+        );
+        assert_eq!(
+            schema["properties"]["candidate"]["$ref"],
+            "#/$defs/candidate"
+        );
+    }
+
+    #[test]
     fn unknown_json_fields_are_rejected() {
         let mut value = serde_json::to_value(example_input()).unwrap();
         value["unexpected"] = Value::Bool(true);
