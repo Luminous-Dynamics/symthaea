@@ -9,6 +9,9 @@ on:
       - ".github/workflows/mace-rustfmt-branch.yml"
 permissions:
   contents: write
+concurrency:
+  group: mace-counterfactual-rustfmt-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   format:
     runs-on: ubuntu-latest
