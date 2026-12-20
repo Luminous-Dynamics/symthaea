@@ -198,3 +198,20 @@ Add a matched challenge family, **not a new policy**, using the executable adapt
 All existing selectors receive the same candidate-visible offers within each task. Do not grant any candidate the evaluator's true pole or noise seed. Use the existing #13567 / #13739 oracle and selector ownership. Score false-unique rate, true-model set coverage, resource-vector regret, unnecessary inlet tests, and cross-port receipt rejection independently.
 
 The first exact fixture uses retentions (1/2, 1/4) and (1/4, 1/2), dyadic coefficients, and delta=1/64. Upstream maximin margin is -1/32; sensor-inlet margin is 7/32. This task family is a structural negative/positive control only; it does not establish continuous-time stochastic coverage, traceability or physical qualification.
+
+
+## 11. Multi-pole permutation-orbit quotient challenge (20 December 2026)
+
+Add the T15 family as a structural/target-projection lane, not a new policy:
+
+- **T15-A upstream permutation orbit:** n=2,3,4 distinct cascade poles; all n! orderings have the same complete upstream transfer function. The candidate must return the full equivalence orbit.
+- **T15-B sensor-inlet quotient:** inlet calibration partitions the orbit by the final sensor pole into n classes, each with (n-1)! process-order candidates. Score sensor-pole projection separately from full-model uniqueness.
+- **T15-C near-equivalence:** at pole gap 1/512 with delta=1/256, midpoint response is compatible with both sensor poles.
+- **T15-D zero-margin boundary:** at gap 1/128 with delta=1/256, intervals touch. Do not call boundary contact unique.
+- **T15-E process-state leakage:** a nonzero initial process state under the block-diagonal inlet model cannot affect the measured instrument response.
+
+Compare the known-symmetry quotient oracle, adaptive symmetry discovery, causal representation/disentanglement, local FIM/CRLB, robust OMSE OED, plant-friendly multisine, current HDC/EIG selectors, and the existing robust/maximin/EVSI oracles. Keep each method frozen within a tournament run.
+
+Primary scores: orbit recall; false orbit splitting; correct target-pole projection; false unique full-model rate; unresolved class cardinality; noise-coverage and false singleton rates; per-family resource cost; worst-family transfer; and replay integrity. Do not collapse into one SOTA number.
+
+This is a finite discrete-time LTI structural benchmark. The noisy complete-trajectory and finite-sample decision guarantees remain with #14260; robust waveform/sensor/sample/stopping co-design remains with #14161; #13739 owns matched selector adapters. The family creates no second planner or statistical solver.
