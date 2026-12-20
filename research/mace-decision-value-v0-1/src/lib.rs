@@ -576,7 +576,6 @@ fn percentile(sorted: &[f64], probability: f64) -> f64 {
     sorted[lower] * (1.0 - fraction) + sorted[upper] * fraction
 }
 
-
 fn family_macro_mean<T>(
     values: &BTreeMap<String, T>,
     family_clusters: &BTreeMap<String, Vec<String>>,
@@ -810,17 +809,18 @@ pub fn analyze_decision_value_v1(
     if clusters.len() < config.minimum_task_cluster_count {
         return Err(DecisionValueRejectV1::InsufficientTaskClusters);
     }
-    let task_families: BTreeSet<&str> = task_ids.values()
+    let task_families: BTreeSet<&str> = task_ids
+        .values()
         .map(|(_root, _task, family)| family.as_str())
         .collect();
     let mut family_clusters: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (cluster, (_root, _task, family)) in &task_ids {
-        family_clusters.entry(family.clone()).or_default().push(cluster.clone());
+        family_clusters
+            .entry(family.clone())
+            .or_default()
+            .push(cluster.clone());
     }
-    let observed_min_roots_per_family = family_clusters.values()
-        .map(Vec::len)
-        .min()
-        .unwrap_or(0);
+    let observed_min_roots_per_family = family_clusters.values().map(Vec::len).min().unwrap_or(0);
 
     let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
         BTreeMap::new();
@@ -911,11 +911,9 @@ pub fn analyze_decision_value_v1(
                 &family_clusters,
                 |value| value.verified_postcondition,
             ),
-            qualified_evidence_fraction: family_macro_mean(
-                metrics,
-                &family_clusters,
-                |value| value.qualified_evidence,
-            ),
+            qualified_evidence_fraction: family_macro_mean(metrics, &family_clusters, |value| {
+                value.qualified_evidence
+            }),
             mean_independent_source_family_count: family_macro_mean(
                 metrics,
                 &family_clusters,
@@ -938,10 +936,12 @@ pub fn analyze_decision_value_v1(
         let contrast_values = |project: fn(&ClusterMetrics) -> f64| -> BTreeMap<String, f64> {
             clusters
                 .iter()
-                .map(|cluster| (
-                    cluster.clone(),
-                    project(&treated[cluster]) - project(&reference[cluster]),
-                ))
+                .map(|cluster| {
+                    (
+                        cluster.clone(),
+                        project(&treated[cluster]) - project(&reference[cluster]),
+                    )
+                })
                 .collect()
         };
         let suffix = treatment as u64 + 1;
@@ -987,10 +987,12 @@ pub fn analyze_decision_value_v1(
     let incremental_values = |project: fn(&ClusterMetrics) -> f64| -> BTreeMap<String, f64> {
         clusters
             .iter()
-            .map(|cluster| (
-                cluster.clone(),
-                project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster]),
-            ))
+            .map(|cluster| {
+                (
+                    cluster.clone(),
+                    project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster]),
+                )
+            })
             .collect()
     };
     let strategy_incremental_over_evsi = DecisionValueContrastV1 {
@@ -1333,7 +1335,14 @@ mod tests {
         ]);
         let families = BTreeMap::from([
             ("family-small".to_owned(), vec!["root-a".to_owned()]),
-            ("family-large".to_owned(), vec!["root-b".to_owned(), "root-c".to_owned(), "root-d".to_owned()]),
+            (
+                "family-large".to_owned(),
+                vec![
+                    "root-b".to_owned(),
+                    "root-c".to_owned(),
+                    "root-d".to_owned(),
+                ],
+            ),
         ]);
         assert_eq!(family_macro_mean(&values, &families, |value| *value), 0.5);
         let result = summarize_hierarchical(&values, &families, |value| *value, 42);
@@ -1414,11 +1423,20 @@ mod tests {
     #[test]
     fn task_root_cannot_be_reused_under_a_second_cluster_id() {
         let mut rows = observations(3);
-        let root = rows.iter().find(|row| row.task_cluster_id == "cluster-000").unwrap()
-            .task_root_sha256.clone();
-        let row = rows.iter_mut().find(|row| row.task_cluster_id == "cluster-001"
-            && row.seed_id == "seed-01"
-            && row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let root = rows
+            .iter()
+            .find(|row| row.task_cluster_id == "cluster-000")
+            .unwrap()
+            .task_root_sha256
+            .clone();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.task_cluster_id == "cluster-001"
+                    && row.seed_id == "seed-01"
+                    && row.arm == DecisionArmV1::FixedBm25
+            })
+            .unwrap();
         row.task_root_sha256 = root;
         assert_eq!(
             analyze_decision_value_v1(&config(), &rows),
@@ -1429,10 +1447,12 @@ mod tests {
     #[test]
     fn one_task_cluster_cannot_change_task_family_identity() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| {
-            row.task_cluster_id == "cluster-000"
-                && row.arm == DecisionArmV1::StrategyMemoryEvsi
-        }).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.task_cluster_id == "cluster-000" && row.arm == DecisionArmV1::StrategyMemoryEvsi
+            })
+            .unwrap();
         row.task_family_id = "different-family".into();
         assert_eq!(
             analyze_decision_value_v1(&config(), &rows),

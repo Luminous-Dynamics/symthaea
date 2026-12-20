@@ -450,7 +450,12 @@ fn hierarchical_metric(
 ) -> MetricSummaryV1 {
     let family_values: Vec<Vec<f64>> = family_clusters
         .values()
-        .map(|clusters| clusters.iter().map(|cluster| task_root_values[cluster]).collect())
+        .map(|clusters| {
+            clusters
+                .iter()
+                .map(|cluster| task_root_values[cluster])
+                .collect()
+        })
         .collect();
     let family_means: Vec<f64> = family_values
         .iter()
@@ -706,12 +711,12 @@ pub fn analyze_decision_critical_v1(
     }
     let mut family_clusters: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (cluster, (_root, _task, family)) in &task_identity {
-        family_clusters.entry(family.clone()).or_default().push(cluster.clone());
+        family_clusters
+            .entry(family.clone())
+            .or_default()
+            .push(cluster.clone());
     }
-    let observed_min_roots_per_family = family_clusters.values()
-        .map(Vec::len)
-        .min()
-        .unwrap_or(0);
+    let observed_min_roots_per_family = family_clusters.values().map(Vec::len).min().unwrap_or(0);
 
     let mut cluster_arm: BTreeMap<String, BTreeMap<CriticalMemoryArmV1, Vec<PairMetrics>>> =
         BTreeMap::new();
@@ -746,11 +751,26 @@ pub fn analyze_decision_critical_v1(
                 .and_then(|arms| arms.get(&arm))
                 .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
             let n = rows.len() as f64;
-            cluster_l1.insert(cluster.clone(), rows.iter().map(|row| row.l1_pair).sum::<f64>() / n);
-            cluster_l2.insert(cluster.clone(), rows.iter().map(|row| row.l2_pair).sum::<f64>() / n);
-            cluster_l1_single.insert(cluster.clone(), rows.iter().map(|row| row.l1_single).sum::<f64>() / n);
-            cluster_l2_single.insert(cluster.clone(), rows.iter().map(|row| row.l2_single).sum::<f64>() / n);
-            cluster_cost.insert(cluster.clone(), rows.iter().map(|row| row.mean_pair_cost).sum::<f64>() / n);
+            cluster_l1.insert(
+                cluster.clone(),
+                rows.iter().map(|row| row.l1_pair).sum::<f64>() / n,
+            );
+            cluster_l2.insert(
+                cluster.clone(),
+                rows.iter().map(|row| row.l2_pair).sum::<f64>() / n,
+            );
+            cluster_l1_single.insert(
+                cluster.clone(),
+                rows.iter().map(|row| row.l1_single).sum::<f64>() / n,
+            );
+            cluster_l2_single.insert(
+                cluster.clone(),
+                rows.iter().map(|row| row.l2_single).sum::<f64>() / n,
+            );
+            cluster_cost.insert(
+                cluster.clone(),
+                rows.iter().map(|row| row.mean_pair_cost).sum::<f64>() / n,
+            );
             for row in rows {
                 if let Some(cost) = row.successful_pair_cost {
                     successful_cost_total += cost;
@@ -820,8 +840,10 @@ pub fn analyze_decision_critical_v1(
                 .map(|cluster| {
                     let treated = &cluster_arm[cluster][&treatment];
                     let baseline = &cluster_arm[cluster][&reference];
-                    let treated_mean = treated.iter().map(project).sum::<f64>() / treated.len() as f64;
-                    let baseline_mean = baseline.iter().map(project).sum::<f64>() / baseline.len() as f64;
+                    let treated_mean =
+                        treated.iter().map(project).sum::<f64>() / treated.len() as f64;
+                    let baseline_mean =
+                        baseline.iter().map(project).sum::<f64>() / baseline.len() as f64;
                     (cluster.clone(), treated_mean - baseline_mean)
                 })
                 .collect()
@@ -1072,7 +1094,14 @@ mod tests {
         ]);
         let families = BTreeMap::from([
             ("family-small".to_owned(), vec!["root-a".to_owned()]),
-            ("family-large".to_owned(), vec!["root-b".to_owned(), "root-c".to_owned(), "root-d".to_owned()]),
+            (
+                "family-large".to_owned(),
+                vec![
+                    "root-b".to_owned(),
+                    "root-c".to_owned(),
+                    "root-d".to_owned(),
+                ],
+            ),
         ]);
         let result = hierarchical_metric(&values, &families, 42);
         assert_eq!(result.mean, 0.5);
@@ -1117,12 +1146,21 @@ mod tests {
     #[test]
     fn independent_task_root_cannot_be_relabelled_into_two_clusters() {
         let mut rows = observations(3);
-        let root = rows.iter().find(|row| row.task_cluster_id == "cluster-000").unwrap()
-            .task_root_sha256.clone();
-        let row = rows.iter_mut().find(|row| row.task_cluster_id == "cluster-001"
-            && row.seed_id == "seed-01"
-            && row.arm == CriticalMemoryArmV1::FullHistory
-            && row.pair_variant == PairVariantV1::A).unwrap();
+        let root = rows
+            .iter()
+            .find(|row| row.task_cluster_id == "cluster-000")
+            .unwrap()
+            .task_root_sha256
+            .clone();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.task_cluster_id == "cluster-001"
+                    && row.seed_id == "seed-01"
+                    && row.arm == CriticalMemoryArmV1::FullHistory
+                    && row.pair_variant == PairVariantV1::A
+            })
+            .unwrap();
         row.task_root_sha256 = root;
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
