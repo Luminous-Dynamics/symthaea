@@ -162,8 +162,8 @@ def _find_output_set(base_manifest: dict[str, Any], output_set_id: str) -> tuple
         ):
             raise ValueError("base output-set lineage/role map is inconsistent")
         role_map[role] = item
-    if set(role_map) != set(roles) or set(roles) != set(ROLES):
-        raise ValueError("base output set does not contain the exact 12-role inventory")
+    if set(role_map) != set(roles) or list(roles) != list(ROLES):
+        raise ValueError("base output set does not contain the canonical 12-role inventory")
     return role_map, source_group, mixture, list(roles)
 
 
@@ -434,6 +434,15 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
             raise ValueError(f"edit engine has invalid {field}")
     if engine["configuration_sha256"] != sha256_bytes(canonical_json(op)):
         raise ValueError("edit engine configuration does not match the declared operation")
+    expected_engine_sha = sha256_bytes(b"mel-hear-032-gain-edit-engine-v0.1")
+    expected_execution_sha = sha256_bytes(
+        b"mel-hear-032-synthetic-execution:"
+        + base_manifest["manifest_sha256"].encode()
+    )
+    if engine["engine_sha256"] != expected_engine_sha:
+        raise ValueError("synthetic edit engine identity does not match the v0 known-answer engine")
+    if engine["execution_receipt_sha256"] != expected_execution_sha:
+        raise ValueError("synthetic edit execution receipt does not match the frozen base manifest")
 
     start, end = interval
     source = pre_samples[target_role]
