@@ -1203,6 +1203,22 @@ mod tests {
     }
 
     #[test]
+    fn candidate_cannot_supply_its_own_relation_gold_or_omit_gold_cases() {
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["relation_observations"][0]["expected"] = serde_json::Value::String("REFUTES".into());
+        let bytes = serde_json::to_vec(&value).unwrap();
+        assert!(matches!(evaluate_run(&bytes), Err(RunError::InvalidJson(_))));
+
+        let mut input = example_input();
+        input.relation_observations.pop();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::GoldObservationMismatch)
+        );
+    }
+
+    #[test]
     fn task_ids_must_be_unique_and_match_the_frozen_manifest() {
         let mut input = example_input();
         input.task_ids.push("task-1".to_owned());
@@ -1266,29 +1282,32 @@ mod tests {
     }
 
     #[test]
-    fn evidence_order_pair_requires_same_unique_set_in_a_different_order() {
+    fn evidence_order_gold_requires_same_unique_set_in_a_different_order() {
         let mut input = example_input();
-        input.evidence_order_observations[0].perturbed_evidence_ids =
-            vec!["source-a".into(), "source-c".into(), "source-b".into()];
+        input.dataset_manifest["evidence_order_gold"][0]["perturbed_evidence_ids"] =
+            serde_json::json!(["source-a", "source-c", "source-b"]);
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert!(evaluate_run(&bytes).is_ok());
 
         let mut input = example_input();
-        input.evidence_order_observations[0].perturbed_evidence_ids =
-            vec!["source-a".into(), "source-b".into(), "source-x".into()];
+        input.dataset_manifest["evidence_order_gold"][0]["perturbed_evidence_ids"] =
+            serde_json::json!(["source-a", "source-b", "source-x"]);
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
             evaluate_run(&bytes),
-            Err(RunError::InvalidEvidenceOrderPair)
+            Err(RunError::InvalidGoldManifest)
         );
 
         let mut input = example_input();
-        input.evidence_order_observations[0].perturbed_evidence_ids =
-            vec!["source-a".into(), "source-a".into(), "source-c".into()];
+        input.dataset_manifest["evidence_order_gold"][0]["perturbed_evidence_ids"] =
+            serde_json::json!(["source-a", "source-a", "source-c"]);
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
             evaluate_run(&bytes),
-            Err(RunError::InvalidEvidenceOrderPair)
+            Err(RunError::InvalidGoldManifest)
         );
     }
 
@@ -1362,10 +1381,10 @@ mod tests {
 
     #[test]
     fn checked_in_synthetic_run_example_scores_end_to_end() {
-        let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.1.json");
+        let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.2.json");
         let score = evaluate_run_with_trusted_manifest(
             input,
-            "5bfb85e672754369d14324cdbe6f0ad2173aa3ade0c139179adcf2976081d38e",
+            "1b1b9101c2f906a5ba34713ecfbccb66842a0ad45297f14e83011173a51a6d58",
         )
         .unwrap();
 
