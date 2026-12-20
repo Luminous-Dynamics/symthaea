@@ -2,7 +2,7 @@
 # Secure Network Appliance — Benchmark Protocol v0.2
 
 **Status:** proposed protocol and preregistration template.  
-**Parent:** SECURE_NETWORK_APPLIANCE_BENCHMARK_MANIFEST_V0_1.yaml  
+**Parent:** SECURE_NETWORK_APPLIANCE_BENCHMARK_MANIFEST_V0_2.yaml  
 **Purpose:** make results comparable to commercial network appliances and useful across routers, firewalls, switches, wireless APs and edge gateways.
 
 ## 1. Critical correction: benchmarks must be product-profile-specific
