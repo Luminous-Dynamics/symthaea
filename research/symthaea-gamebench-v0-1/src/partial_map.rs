@@ -224,17 +224,15 @@ impl ExploreGame {
             self.spec.view_radius
         };
 
-        if let ExploreAction::Move(direction) = action {
-            if let Some(destination) = adjacent(self.state.position, direction) {
-                if self
-                    .spec
-                    .cell_at(destination)
-                    .is_some_and(|cell| cell != Cell::Wall)
-                {
-                    self.state.position = destination;
-                    moved = true;
-                }
-            }
+        if let ExploreAction::Move(direction) = action
+            && let Some(destination) = adjacent(self.state.position, direction)
+            && self
+                .spec
+                .cell_at(destination)
+                .is_some_and(|cell| cell != Cell::Wall)
+        {
+            self.state.position = destination;
+            moved = true;
         }
 
         // Scanning, successful movement, and blocked movement all consume one
@@ -262,10 +260,10 @@ impl ExploreGame {
         for y in 0..self.spec.height {
             for x in 0..self.spec.width {
                 let position = Position::new(x, y);
-                if self.state.position.manhattan_distance(position) <= u32::from(radius) {
-                    if let Some(cell) = self.spec.cell_at(position) {
-                        visible_cells.push(ObservedCell { position, cell });
-                    }
+                if self.state.position.manhattan_distance(position) <= u32::from(radius)
+                    && let Some(cell) = self.spec.cell_at(position)
+                {
+                    visible_cells.push(ObservedCell { position, cell });
                 }
             }
         }
@@ -422,14 +420,14 @@ impl ExploreMemory {
                     visible.position,
                 ));
             }
-            if let Some(previous) = self.known_cells.get(&visible.position) {
-                if *previous != visible.cell {
-                    return Err(ExploreMemoryError::ConflictingObservation {
-                        position: visible.position,
-                        previous: *previous,
-                        observed: visible.cell,
-                    });
-                }
+            if let Some(previous) = self.known_cells.get(&visible.position)
+                && *previous != visible.cell
+            {
+                return Err(ExploreMemoryError::ConflictingObservation {
+                    position: visible.position,
+                    previous: *previous,
+                    observed: visible.cell,
+                });
             }
         }
 
