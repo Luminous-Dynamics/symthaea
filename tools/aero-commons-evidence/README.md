@@ -18,6 +18,11 @@ cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
 cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
   --schema schemas/aero-commons/evidence-record-0.1.schema.json \
   --bundle path/to/evidence-bundle
+
+# Generate and audit a new, deterministic, synthetic component lifecycle bundle:
+cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
+  --schema schemas/aero-commons/evidence-record-0.1.schema.json \
+  --write-demo /tmp/aero-commons-component-lifecycle-demo
 ```
 
 The CLI prints a JSON report and exits:
@@ -44,7 +49,30 @@ The schema is compiled offline. External `$ref`, `$dynamicRef` and `$recursiveRe
    - requires dependencies of supported claims and external-approval records to be present in the same supplied bundle;
    - compares every `required_digest` with the referenced record's canonical payload digest;
    - requires dependency evidence to be verified and, when the dependency itself has a claim status, supported;
-   - rejects duplicate dependency edges and dependency cycles.
+   - rejects duplicate dependency edges and dependency cycles;
+   - verifies every referenced artifact's exact bytes, size and SHA-256 against the content-addressed offline store at `artifacts/sha256/<digest>`;
+   - requires the URI `artifact://sha256/<digest>` to match the declared digest, refuses unsupported URI forms, symlinks and paths escaping the bundle root.
+
+
+## Synthetic component lifecycle demonstration
+
+The `--write-demo DIRECTORY` command writes a new bundle and audits it immediately. The directory must not already exist. It generates 15 linked records covering:
+
+1. synthetic aircraft configuration baseline;
+2. component design definition and revision;
+3. material specification and material-lot receipt;
+4. manufacturing process plan and execution on one synthetic serial;
+5. measurement-device calibration;
+6. dimensional measurement and separate independent inspection;
+7. component evidence acceptance;
+8. installation into a named synthetic configuration and position;
+9. maintenance task event and closed work order;
+10. post-maintenance functional test;
+11. a research-level return-to-service evidence-completeness claim.
+
+Every record has its own JSON evidence artifact in a content-addressed store. The generator computes artifact-byte SHA-256, exact byte size, detached domain-separated JCS payload digest, and dependency payload digests. The bundle audit then reopens and verifies the stored artifact bytes and graph edges. The synthetic fixture intentionally does not contain an external approval, actual maintenance release, aircraft serial, real material certificate, qualified process, or physical measurement.
+
+For this demo only, `verification.state=verified` means the synthetic record, artifact bytes, and declared graph pass the software fixture checks. It does not mean the underlying physical or engineering proposition has been independently verified. The final claim ceiling is `research` and the authority scope explicitly excludes regulatory and maintenance-release authority.
 
 ## Digest contract
 
@@ -70,4 +98,4 @@ Fixture names encode expected outcomes:
 - `evidence-record-positive*.json` must validate;
 - `evidence-record-negative*.json` must not validate.
 
-All repository fixtures are synthetic. They must never be presented as measurements or aircraft test results. Bundle mode validates only the records supplied; it does not prove that the bundle is complete relative to an external aircraft configuration, technical baseline, or regulatory dossier.
+All repository fixtures and the generated component-lifecycle demonstration are synthetic. They must never be presented as measurements or aircraft test results. Bundle mode validates only the records supplied; it does not prove that the bundle is complete relative to an external aircraft configuration, technical baseline, or regulatory dossier.
