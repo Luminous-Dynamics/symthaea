@@ -29,6 +29,10 @@ class ReconfigurationError(ValueError):
     pass
 
 
+class IgnoredMessage(Exception):
+    """A stale, premature, or not-yet-applicable message with no state effect."""
+
+
 def require(ok: bool, reason: str) -> None:
     if not ok:
         raise ReconfigurationError(reason)
@@ -131,6 +135,8 @@ class MigrationEngine:
         self.link_up_count = 0
         self.link_down_count = 0
         self.unsafe_transition_count = 0
+        self.ignored_stale_event_count = 0
+        self.last_ignored_reason: str | None = None
         self.rejection_reason: str | None = None
         self._assert_safe("initial_mode_not_robustly_viable")
 
@@ -203,19 +209,42 @@ class MigrationEngine:
                 self._finish_edge()
 
     def _validate_common(self, event: dict[str, Any], agent: str) -> None:
-        require(event.get("epoch") == self.epoch, "stale_or_mismatched_epoch")
-        require(event.get("edge_index") == self.edge_index, "stale_or_mismatched_edge")
-        require(event.get("generation") == self.generations[agent],
-                "stale_or_mismatched_generation")
+        require(event.get("agent") == agent, "event_agent_mismatch")
+        # Validate the immutable transaction identity before deciding whether
+        # a message is merely stale. A message from another model/route is not
+        # an old duplicate; it is a binding failure.
         require(event.get("route_sha256") == self.route.route_sha256, "route_digest_mismatch")
         require(event.get("model_sha256") == self.route.model_sha256, "model_digest_mismatch")
+        epoch = event.get("epoch")
+        require(isinstance(epoch, int) and not isinstance(epoch, bool), "message_epoch_invalid")
+        if epoch < self.epoch:
+            raise IgnoredMessage("message_epoch_stale")
+        require(epoch == self.epoch, "message_epoch_ahead")
+        edge_index = event.get("edge_index")
+        require(isinstance(edge_index, int) and not isinstance(edge_index, bool),
+                "message_edge_index_invalid")
+        if edge_index < self.edge_index:
+            raise IgnoredMessage("message_edge_stale")
+        require(edge_index == self.edge_index, "message_edge_ahead")
+        generation = event.get("generation")
+        require(isinstance(generation, int) and not isinstance(generation, bool),
+                "message_generation_invalid")
+        if generation < self.generations[agent]:
+            raise IgnoredMessage("message_generation_stale")
+        require(generation == self.generations[agent], "message_generation_ahead")
+
+    def _validate_phase(self, event: dict[str, Any]) -> None:
+        phase = event.get("phase")
+        if phase in {"NARROW", "EXPAND"} and phase != self.phase:
+            raise IgnoredMessage("message_phase_not_current")
+        require(phase == self.phase, "message_phase_invalid")
 
     def _install(self, event: dict[str, Any]) -> None:
         agent = event.get("agent")
         require(agent in self.route.agents, "unknown_install_agent")
         require(self.link_up, "install_requires_link_up")
         self._validate_common(event, agent)
-        require(event.get("phase") == self.phase, "install_phase_mismatch")
+        self._validate_phase(event)
         actions = tuple(event.get("allowed_actions", []))
         expected = self._expected_actions(agent)
         require(actions == expected, "install_projection_not_current_phase_target")
@@ -239,9 +268,10 @@ class MigrationEngine:
         require(agent in self.route.agents, "unknown_ack_agent")
         require(self.link_up, "ack_requires_link_up")
         self._validate_common(event, agent)
-        require(event.get("phase") == self.phase, "ack_phase_mismatch")
+        self._validate_phase(event)
         actions = self._expected_actions(agent)
-        require(self.current[agent] == actions, "ack_for_uninstalled_projection")
+        if self.current[agent] != actions:
+            raise IgnoredMessage("ack_for_uninstalled_projection")
         digest = self.route.projection_sha256(agent, actions)
         require(event.get("projection_sha256") == digest,
                 "stale_or_mismatched_projection_ack")
@@ -311,6 +341,10 @@ class MigrationEngine:
                 self.status = "UNKNOWN_PROTOCOL"
                 self.rejection_reason = f"unsupported_event_kind:{kind}"
                 return self.snapshot()
+        except IgnoredMessage as exc:
+            self.ignored_stale_event_count += 1
+            self.last_ignored_reason = str(exc)
+            return self.snapshot()
         except ReconfigurationError as exc:
             self.status = "REJECTED_EVENT"
             self.rejection_reason = str(exc)
@@ -341,6 +375,8 @@ class MigrationEngine:
             "link_down_count": self.link_down_count,
             "processed_event_count": self.processed_event_count,
             "unsafe_transition_count": self.unsafe_transition_count,
+            "ignored_stale_event_count": self.ignored_stale_event_count,
+            "last_ignored_reason": self.last_ignored_reason,
             "final_state_robust_viable": self.safety_check(dict(self.current)),
             "completed_edge_count": len(self.receipts),
             "transition_receipts": list(self.receipts),
