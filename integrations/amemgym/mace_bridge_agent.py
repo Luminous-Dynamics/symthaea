@@ -39,6 +39,14 @@ class MaceBridgeError(RuntimeError):
 
 
 
+def _is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+    )
+
+
 def _terminate_process(process: subprocess.Popen[bytes]) -> None:
     """Best-effort cleanup used both explicitly and by weakref.finalize."""
     try:
@@ -256,8 +264,10 @@ class MaceAmemGymBridgeAgent(BaseAgent):
             "reset",
             {"scope": "episode_only", "preserve_long_term_memory": True},
         )
-        if result.get("status") != "ok":
-            raise MaceBridgeError("reset must return status='ok'.")
+        if result.get("status") != "ok" or result.get("preserved_long_term_memory") is not True:
+            raise MaceBridgeError(
+                "reset must confirm status='ok' and preserved_long_term_memory=true."
+            )
 
     def act(self, obs: str) -> str:
         if not isinstance(obs, str):
@@ -290,16 +300,16 @@ class MaceAmemGymBridgeAgent(BaseAgent):
     def load_state(self, local_dir: str) -> None:
         state_dir = self._resolve_state_dir(local_dir)
         result = self._request("load_state", {"local_dir": str(state_dir)})
-        if result.get("status") != "ok":
-            raise MaceBridgeError("load_state must return status='ok'.")
+        if result.get("status") != "ok" or not _is_sha256(result.get("state_sha256")):
+            raise MaceBridgeError("load_state must return status='ok' and a valid state_sha256.")
 
     def save_state(self, local_dir: str) -> None:
         state_dir = self._resolve_state_dir(local_dir)
         state_dir.mkdir(parents=True, exist_ok=True)
         result = self._request("save_state", {"local_dir": str(state_dir)})
         digest = result.get("state_sha256")
-        if not isinstance(digest, str) or len(digest) != 64:
-            raise MaceBridgeError("save_state must return a 64-character state_sha256.")
+        if not _is_sha256(digest):
+            raise MaceBridgeError("save_state must return a lowercase SHA-256 state commitment.")
 
     def answer_question(self, question: str) -> tuple[str, dict[str, Any]]:
         if not isinstance(question, str):
@@ -310,9 +320,19 @@ class MaceAmemGymBridgeAgent(BaseAgent):
         )
         output = result.get("output")
         usage = result.get("usage_statistics", {})
-        if not isinstance(output, str) or not isinstance(usage, dict):
+        before = result.get("state_before_sha256")
+        after = result.get("state_after_sha256")
+        if (
+            not isinstance(output, str)
+            or not isinstance(usage, dict)
+            or result.get("mutation_performed") is not False
+            or not _is_sha256(before)
+            or not _is_sha256(after)
+            or before != after
+        ):
             raise MaceBridgeError(
-                "answer_question must return string output and object usage_statistics."
+                "answer_question must be read-only: mutation_performed=false and "
+                "matching valid state_before/state_after SHA-256 commitments are required."
             )
         return output, usage
 
