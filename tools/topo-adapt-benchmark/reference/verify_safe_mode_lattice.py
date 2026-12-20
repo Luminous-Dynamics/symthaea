@@ -437,6 +437,37 @@ def verify_mode_lattice(
         "oracle_cache_entry_count": len(oracle._cache),
     }
 
+    selected = fixture.get("selected_transition")
+    if selected is not None:
+        source_sets = selected.get("source_action_sets")
+        target_sets = selected.get("target_action_sets")
+        require(isinstance(source_sets, dict) and set(source_sets) == set(parsed["agents"]),
+                "selected_transition_source_agent_set_mismatch")
+        require(isinstance(target_sets, dict) and set(target_sets) == set(parsed["agents"]),
+                "selected_transition_target_agent_set_mismatch")
+        source = {a: tuple(source_sets[a]) for a in parsed["agents"]}
+        target = {a: tuple(target_sets[a]) for a in parsed["agents"]}
+        source_id = rectangle_key(parsed["agents"], source)
+        target_id = rectangle_key(parsed["agents"], target)
+        require(source_id in modes_by_id and target_id in modes_by_id,
+                "selected_transition_endpoint_not_safe_mode")
+        direct, empty = intersection_bridge(parsed["agents"], source, target)
+        route = compile_transition(oracle, modes, source_id, target_id)
+        require(route["status"] == "SAFE_ROUTE", "selected_transition_has_no_safe_route")
+        expected_edges = selected.get("expected_shortest_path_edges")
+        require(route["edge_count"] == expected_edges,
+                f"selected_transition_distance_mismatch:got={route['edge_count']}:expected={expected_edges}")
+        require(route["all_partial_states_safe"], "selected_transition_has_unsafe_partial_state")
+        result["selected_transition"] = {
+            "source_mode_id": source_id,
+            "target_mode_id": target_id,
+            "direct_bridge_available": direct is not None,
+            "empty_intersection_agents": empty,
+            "mode_path": route["mode_path"],
+            "shortest_path_edges": route["edge_count"],
+            "all_partial_states_safe": route["all_partial_states_safe"],
+        }
+
     for key, expected in fixture.get("expected", {}).items():
         require(result.get(key) == expected,
                 f"known_answer_mismatch:{key}:got={result.get(key)!r}:expected={expected!r}")
