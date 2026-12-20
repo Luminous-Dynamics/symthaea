@@ -54,20 +54,6 @@
       "items": { "$ref": "#/$defs/artifact_integrity_observation" },
       "default": []
     },
-    "paired_baseline": {
-      "oneOf": [
-        { "type": "null" },
-        { "$ref": "#/$defs/candidate" }
-      ],
-      "default": null
-    },
-    "paired_cost_comparison": {
-      "oneOf": [
-        { "type": "null" },
-        { "$ref": "#/$defs/cost_comparison" }
-      ],
-      "default": null
-    }
   },
   "$defs": {
     "sha256": {
