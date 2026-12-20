@@ -191,8 +191,8 @@ def run_scenario(
         )
         estimate = float(y[mask].mean())
         estimates.append(estimate)
-        work_interval = work_only_interval(y, mask, bootstrap_replicates, rng)
         pigeonhole = pigeonhole_interval(y, mask, bootstrap_replicates, rng)
+        work_interval = work_only_interval(y, mask, bootstrap_replicates, rng)
         sandwich = two_way_cluster_sandwich_interval(y, mask)
 
         for method, interval in (
