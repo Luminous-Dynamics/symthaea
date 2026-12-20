@@ -9,6 +9,7 @@
 
 pub mod fresh_challenges;
 pub mod fresh_scoring;
+pub mod f6_runner;
 
 use std::collections::BTreeSet;
 
