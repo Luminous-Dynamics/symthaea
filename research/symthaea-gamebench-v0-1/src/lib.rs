@@ -24,8 +24,8 @@ pub use memory_explorer::{MemoryExplorerError, MemoryFrontierCandidate};
 
 mod hidden_mechanics;
 pub use hidden_mechanics::{
-    HiddenAction, HiddenMechanicsError, HiddenMechanicsGame, HiddenMechanicsObservation,
-    HiddenMechanicsState, HiddenMechanicsTransition, SwitchEffect,
+    HiddenAction, HiddenMechanicsError, HiddenMechanicsEvidenceEvent, HiddenMechanicsGame,
+    HiddenMechanicsObservation, HiddenMechanicsState, HiddenMechanicsTransition, SwitchEffect,
 };
 
 mod partial_map;
