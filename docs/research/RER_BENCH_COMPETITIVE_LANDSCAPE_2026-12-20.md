@@ -37,9 +37,9 @@ The October 23, 2026 preprint describes 120 expert-curated tasks across 11 scien
 
 ### Terminal-Bench-Science — difficult executable research workflows
 
-The official roadmap describes version 0.1 as 70 tasks across life, physical, earth, mathematical, and engineering sciences, with Claude Opus 5 resolving 30%. Its roadmap lists version 0.2 submissions as closed on October 13, 2026 and a version 1.0 deadline of December 1, 2026; that displayed deadline has passed as of this snapshot. Its contribution process expects real scientific workflows from relevant practitioners and rigorous task review.
+The official 0.1 announcement describes 70 tasks across life, physical, earth, mathematical, and engineering sciences, with Claude Opus 5 resolving 30%. The current GitHub repository README has since grown to 128 expert-curated tasks, so do not mix the fixed 0.1 score snapshot with a later moving task set. The contribution page currently still labels 1.0 “Open” while displaying a December 1, 2026 deadline; that date has passed as of this December 20 snapshot, so the live contribution status is ambiguous and should be confirmed with maintainers rather than assumed. Its contribution process requires real research workflows from relevant domain experts and rigorous human review.
 
-**Implication:** use the released benchmark and its exact harness as an external execution test. A Symthaea-authored task should be submitted only with an appropriate practicing domain-scientist collaborator and through the next open contribution window; do not misrepresent an IT engineering background as domain-science authorship.
+**Implication:** use a pinned release and exact Harbor harness as an external execution test. Record dataset tag/commit and task count alongside scores. A Symthaea-authored scientific task should be submitted only with an appropriate practicing domain-scientist collaborator and after confirming the next open contribution window; do not misrepresent systems-engineering experience as domain-science authorship.
 
 ### FIRE-Bench — evidence-backed experimental rediscovery
 
@@ -201,7 +201,8 @@ Report evidence quality, scientific outcome, stability, latency, resource cost, 
 - OpenAI, Introducing LifeSciBench (June 17, 2026): https://openai.com/index/introducing-life-sci-bench/
 - LifeSciBench preprint (posted August 18, 2026): https://www.biorxiv.org/content/10.64898/2026.08.13.744657v1.full
 - Zhong et al., SCI-AGENT-EXAM: Benchmarking Agents on Scientific Research Tasks (October 23, 2026): https://arxiv.org/abs/2610.32441
-- Terminal-Bench-Science contribution roadmap: https://www.terminal-bench-science.ai/contribute
+- Terminal-Bench-Science contribution roadmap (live deadline/status): https://www.terminal-bench-science.ai/contribute
+- Terminal-Bench-Science current task repository (128 tasks on the current README snapshot; pin a release for score comparisons): https://github.com/harbor-framework/terminal-bench-science/
 - Wang et al., FIRE-Bench: Evaluating AI Agents on the Rediscovery of Scientific Insights, ICML 2026: https://proceedings.mlr.press/v306/wang26d.html
 - Pan et al., The Tasteful Agent: Measuring and Improving Taste in Long-Horizon Tasks (September 22, 2026): https://arxiv.org/abs/2609.25804
 
