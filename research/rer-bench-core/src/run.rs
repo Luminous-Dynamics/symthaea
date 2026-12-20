@@ -1260,7 +1260,7 @@ mod tests {
         let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.2.json");
         let score = evaluate_run_with_trusted_manifest(
             input,
-            "1b1b9101c2f906a5ba34713ecfbccb66842a0ad45297f14e83011173a51a6d58",
+            "c2c3d3fc97d6ba73ed96d0a805d2a7d3e659194ccf3ef4f76e0d28c42b0e67d6",
         )
         .unwrap();
 
