@@ -319,6 +319,16 @@ Do not write another generic packet generator, network emulator, or vendor confi
 - P4 specifications: https://p4.org/specifications/
 - Linux eBPF verifier: https://docs.ebpf.io/linux/concepts/verifier/
 
-## 12. Status
+## 12. Board-specific DSA regression extension
+
+The physical suite includes a regression for MxL862xx DSA switches: tagged customer VLANs must survive switch-port egress, and same-VLAN host-to-host ARP must work independently of router-local L3 reachability. Include VLANs with and without a router L3 interface, tagged and untagged/PVID paths, cross-VLAN isolation, mixed 802.1Q/802.1ad where supported, and reboot persistence.
+
+This is not redundant with a generic RFC 2889 throughput run. It tests forwarding semantics and isolation, not only frame rate. Use a passive TAP or validated mirror to observe actual wire tags; host captures can be affected by VLAN offload.
+
+Regression source: [OpenWrt issue #25979](https://github.com/openwrt/openwrt/issues/25979) described the failure on BPI-R4 Pro 8X. [PR #26882](https://github.com/openwrt/openwrt/pull/26882) merged a fix into OpenWrt main on 2026-11-25, but its description states that full hardware regression of the final revision, including mixed-tag behavior, was still pending. The test must therefore run against the exact final commit, driver, board revision and switch firmware selected for qualification.
+
+Use machine-readable SW-003, SW-004 and SW-005 in the v0.2 benchmark manifest and the detailed physical steps in SECURE_NETWORK_APPLIANCE_PHYSICAL_LAB_PROTOCOL_V0_1.md.
+
+## 13. Status
 
 This is a protocol definition and target-setting document. It contains no measured appliance performance, no independent certification, and no physical-security qualification. Every benchmark claim must be supported by retained raw artifacts tied to the exact tested hardware and software.
