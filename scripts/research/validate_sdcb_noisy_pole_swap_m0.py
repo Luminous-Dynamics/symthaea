@@ -232,11 +232,11 @@ def check_minimum_sample_frontier(
         previous = monotone_lrt(minimum_n - 1, p0, p1, alpha)
         expected_current = frac(row["power_at_n"])
         expected_previous = frac(row["power_at_n_minus_1"])
-        if current.size != alpha or current.power != expected_current:
+        if current["size"] != alpha or current["power"] != expected_current:
             raise AssertionError(f"frontier p1={p1}: current sample result mismatch")
-        if previous.size != alpha or previous.power != expected_previous:
+        if previous["size"] != alpha or previous["power"] != expected_previous:
             raise AssertionError(f"frontier p1={p1}: n-1 result mismatch")
-        if current.power < target_power or previous.power >= target_power:
+        if current["power"] < target_power or previous["power"] >= target_power:
             raise AssertionError(f"frontier p1={p1}: declared minimum n is not minimal")
         # Verify every smaller positive n, not just n-1, to freeze the
         # minimality claim independently of the monotonicity argument.
@@ -251,12 +251,12 @@ def check_minimum_sample_frontier(
             "p1": s(p1),
             "gap": s(p1 - p0),
             "minimum_n": minimum_n,
-            "power_at_n": s(current.power),
-            "power_at_n_decimal": float(current.power),
-            "power_at_n_minus_1": s(previous.power),
-            "power_at_n_minus_1_decimal": float(previous.power),
+            "power_at_n": s(current["power"]),
+            "power_at_n_decimal": float(current["power"]),
+            "power_at_n_minus_1": s(previous["power"]),
+            "power_at_n_minus_1_decimal": float(previous["power"]),
             "all_smaller_n_below_target": all_prior_below,
-            "exact_primal_dual_gap": s(current.gap),
+            "exact_primal_dual_gap": s(current["gap"]),
         })
     return verified
 
