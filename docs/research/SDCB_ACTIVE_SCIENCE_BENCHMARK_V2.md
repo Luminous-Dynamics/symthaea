@@ -137,3 +137,18 @@ Use the reuse-first source map in [issue #13739](https://github.com/Luminous-Dyn
 **Gate F — production:** exact callable, model/runtime/tool digests, process-isolated evaluator, permissioned action offers, verifier-bound receipts and rollback/reconciliation. Synthetic fixtures never count as production episodes.
 
 No SOTA or real-world scientific-discovery claim follows from this reference code or its analytic fixture. Those claims require matched benchmark runs and independent reproduction.
+
+
+## 7. Instrument-input-port pole-swap bridge — 20 December 2026
+
+A focused bridge composes the discrete Active Science v2 reference with the existing process/sensor response-identifiability work. See:
+
+- scripts/research/sdcb_pole_swap_input_port_bridge.rs
+- docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.md
+- docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.json
+
+The benchmark freezes two cascade models with process/sensor retentions (1/2, 1/4) and (1/4, 1/2). They have the same complete upstream input/output transfer function, despite each realization having full two-state observability. The correct result under passive/upstream excitation is therefore a two-model equivalence class, not a unique pole assignment. A sensor-inlet calibration step bypasses the process and separates the sensor response, with an exact dyadic robust margin of 7/32 at noise bound 1/64.
+
+The bridge reuses the Active Science v2 validator, maximin selector, budget gate and receipt consistency logic. Eight additional tests cover arbitrary bounded upstream sequences, full-state-observability versus mechanism-identifiability, upstream receipt abstention, sensor-inlet resolution across both worlds and 128 noise seeds, no-op rejection, budget enforcement and cross-port receipt binding. The focused Rust 1.96 workflow now includes the bridge source and its tests.
+
+**Validation status:** the exact transfer/margin verifier, Rust 1.96 formatting, warnings-denied compilation, 30 base tests and 38 combined bridge-binary tests passed in hosted run #50639805702 on implementation head `d93b1e1b4ee2b4acc7021e132a3feec2851de4d7`. This is a synthetic exact-known-answer bridge, not a physical sensor qualification or SOTA result.
