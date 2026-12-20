@@ -395,4 +395,3 @@ mod tests {
         assert!(power.le(alpha));
     }
 }
-
