@@ -438,7 +438,9 @@
         "confirmatory_design_floors_met",
         "strategy_incremental_over_evsi",
         "task_family_count",
-        "confirmatory_task_family_floor"
+        "confirmatory_task_family_floor",
+        "confirmatory_min_roots_per_family_floor",
+        "observed_min_roots_per_family"
       ],
       "properties": {
         "schema_version": {
@@ -555,6 +557,14 @@
         "confirmatory_task_family_floor": {
           "type": "integer",
           "minimum": 16
+        },
+        "confirmatory_min_roots_per_family_floor": {
+          "type": "integer",
+          "minimum": 6
+        },
+        "observed_min_roots_per_family": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     },
