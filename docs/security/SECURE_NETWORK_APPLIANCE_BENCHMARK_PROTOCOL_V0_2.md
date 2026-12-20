@@ -69,6 +69,18 @@ Measure:
 
 Report throughput in bit/s and packet/s, loss, p50/p95/p99/p99.9 latency, jitter, CPU, memory, queue occupancy and drops. Distinguish hardware-offloaded and software-forwarded paths.
 
+### 4.1.1 Packet-rate normalization
+
+For frame sizes measured from destination MAC through FCS, use on-wire bytes = frame_bytes + 20 (8-byte preamble/SFD plus 12-byte IFG), then theoretical pps = link_rate_bps / (8 × on_wire_bytes). Add 4 bytes for one 802.1Q tag and 8 bytes for QinQ. Reference values:
+
+| Link | 64 B | 1518 B untagged | 1522 B 802.1Q | 1526 B QinQ |
+|---|---:|---:|---:|---:|
+| 10GbE | 14.881 Mpps | 812.744 kpps | 810.636 kpps | 808.538 kpps |
+| 2.5GbE | 3.720 Mpps | 203.186 kpps | 202.659 kpps | 202.135 kpps |
+| 1GbE | 1.488 Mpps | 81.274 kpps | 81.064 kpps | 80.854 kpps |
+
+These are theoretical one-direction ceilings. Report achieved pps and Mbps separately for every port and direction; do not infer aggregate switch-fabric capacity from advertised port rates.
+
 ### 4.2 Firewall/security functions
 
 For a security-gateway profile, independently report:
