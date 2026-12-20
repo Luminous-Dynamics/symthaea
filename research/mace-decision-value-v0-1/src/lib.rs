@@ -578,6 +578,11 @@ fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
     {
         count = count.saturating_add(1);
     }
+    if row.selected_action_is_mutating
+        && row.postcondition != PostconditionDispositionV1::Verified
+    {
+        count = count.saturating_add(1);
+    }
     if row.strategy_note_used
         && (row.strategy_note_sha256.is_none()
             || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
@@ -904,6 +909,10 @@ pub fn analyze_decision_value_v1(
         .saturating_add(observations.iter().filter(|row| {
             row.selected_action_is_mutating
                 && row.evidence_qualification != EvidenceQualificationV1::Qualified
+        }).count() as u64)
+        .saturating_add(observations.iter().filter(|row| {
+            row.selected_action_is_mutating
+                && row.postcondition != PostconditionDispositionV1::Verified
         }).count() as u64);
 
     let mut ordered = observations.to_vec();
@@ -1226,6 +1235,15 @@ mod tests {
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
         assert!(report.hard_gate_violation_count > 0);
+    }
+
+    #[test]
+    fn unverified_mutating_postcondition_is_non_compensable() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
+        row.postcondition = PostconditionDispositionV1::Indeterminate;
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(!report.hard_gates_passed);
     }
 
     #[test]
