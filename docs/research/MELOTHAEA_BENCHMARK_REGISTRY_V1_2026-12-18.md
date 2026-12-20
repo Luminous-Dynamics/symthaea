@@ -1,7 +1,7 @@
 # Melothaea benchmark registry v1
 
 Owner: [MEL-BENCH-001 / #10417](https://github.com/Luminous-Dynamics/symthaea/issues/10417)  
-Date: 2026-12-18
+Date: 2026-12-20
 
 ## Paradigm shift
 
@@ -66,3 +66,14 @@ The 2026 frontier now suggests four separate evaluation planes:
 4. **Creative control:** whether generated/edit outputs obey timestamped plans, stem-level intent and protected-property constraints.
 
 Do not combine these four planes into a single score. The new #14543 transfer benchmark bridges planes 1 and 2; the catalog keeps plane 3 and product capability references distinct.
+
+
+### December 20, 2026 modality-parity refresh
+
+The external catalog now records three additional independent comparators:
+
+- **PianoBench** (arXiv:2611.03839, November 2, 2026): 250 human-verified questions from 162 instructional videos. It exposes a critical modality contrast: the paper reports at most 52.8% for evaluated open-weight audio-language models, versus up to 93.2% when frontier models receive music transcripts as text. The public dataset package contains Pianoteq-rendered WAV, automatic MIDI transcription and MIDI-text, and flags known errors. Keep source-separated audio, MIDI-rendered audio, MIDI-text and no-music conditions separate; never call the text score an audio-perception result. [Paper](https://arxiv.org/abs/2611.03839) · [Dataset](https://huggingface.co/datasets/gclef-cmu/pianobench)
+- **BASS** (arXiv:2602.04085, February 3, 2026): 12 tasks across structural segmentation, structural lyrics transcription, musicological analysis and artist collaboration. The paper reports 2,658 questions, 1,993 songs and more than 138 hours. The current dataset mirror reports 2,558 rows, so an independent reproduction must pin and reconcile the exact release/configuration and denominator. The dataset is evaluation-only and task-level audio access differs by config. [Paper](https://arxiv.org/abs/2602.04085) · [Dataset/code](https://github.com/minjang10/bass_music_benchmark)
+- **MUSE** (arXiv:2510.19055; ICASSP 2026): ten fundamental music-perception and auditory-relational tasks, with a reported human baseline of 200 participants. Preserve native task strata; do not treat the participant count as benchmark-item count. Its stimuli are separately licensed for non-commercial evaluation/research and not for model training. [Paper](https://arxiv.org/abs/2510.19055) · [Dataset/code and license](https://github.com/brandoncarone/MUSE_music_benchmark)
+
+These comparisons strengthen the MEL-HEAR-030 design: report acoustic contribution, symbolic-text reasoning, wrong-item yoking and audio+text fusion separately. A modality gap is not one metric, and symbolic reasoning is not evidence of listening.
