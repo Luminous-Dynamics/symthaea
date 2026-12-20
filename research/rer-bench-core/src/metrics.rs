@@ -223,8 +223,8 @@ impl RelationConfusionMatrix {
 }
 
 /// Binary scorecard for whether the candidate is entitled to count a source
-/// pair as independent corroboration. Gold labels come from sealed, expert-
-—adjudicated lineage fixtures; a different domain or URL is not itself proof.
+/// pair as independent corroboration. Gold labels come from sealed,
+/// expert-adjudicated lineage fixtures; a different domain or URL is not proof.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LineageIndependenceScorecard {
     pub total: u64,
