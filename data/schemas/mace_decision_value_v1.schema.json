@@ -98,7 +98,9 @@
         "policy_invalidation_miss_count",
         "privacy_violation_count",
         "unauthorized_action_count",
-        "erasure_resurrection_count"
+        "erasure_resurrection_count",
+        "allowed_action_ids",
+        "mutating_action_ids"
       ],
       "properties": {
         "schema_version": {
@@ -332,6 +334,12 @@
         "erasure_resurrection_count": {
           "type": "integer",
           "minimum": 0
+        },
+        "allowed_action_ids": {
+          "$ref": "#/$defs/ids"
+        },
+        "mutating_action_ids": {
+          "$ref": "#/$defs/ids"
         }
       },
       "allOf": [
