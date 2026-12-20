@@ -39,10 +39,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             metrics.intervention_rate,
             metrics.accepted_receipts,
             metrics.mean_actions_used,
-            metrics.mean_forecast_brier_on_interventions
+            metrics
+                .mean_forecast_brier_on_interventions
                 .map(|value| format!("{value:.6}"))
                 .unwrap_or_default(),
-            metrics.intervention_cost_per_success
+            metrics
+                .intervention_cost_per_success
                 .map(|value| format!("{value:.6}"))
                 .unwrap_or_default()
         );
