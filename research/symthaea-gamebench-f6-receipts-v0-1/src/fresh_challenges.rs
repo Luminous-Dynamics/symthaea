@@ -137,10 +137,6 @@ impl F6FreshChallengeBatch {
         &self.manifest
     }
 
-    /// Evaluator crate internals only; intentionally not part of the public API.
-    pub(crate) fn sealed_oracle(&self) -> &F6SealedOracle {
-        &self.sealed_oracle
-    }
 }
 
 /// A challenge bundle whose public packet, sealed oracle and manifest have
