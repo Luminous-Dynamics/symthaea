@@ -111,7 +111,7 @@ where
     let initial_observation = executor.observe();
     let mut candidate_protocol_valid = true;
     let mut candidate_error = None;
-    let mut stop_reason = F6CandidateStopReason::ActionBudgetExhausted;
+    let stop_reason;
     let mut actions = Vec::new();
     let mut events = Vec::new();
     let mut claim_checkpoints = Vec::new();
