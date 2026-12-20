@@ -1,0 +1,25 @@
+name: MACE AMemGym Bridge
+on:
+  pull_request:
+    paths:
+      - "integrations/amemgym/**"
+      - ".github/workflows/mace-amemgym-bridge.yml"
+  push:
+    branches:
+      - "research/mace-amemgym-bridge-v0-1"
+jobs:
+  adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile adapter
+        run: python -m py_compile integrations/amemgym/mace_bridge_agent.py
+      - name: Run bridge contract tests
+        run: python -m unittest discover -s integrations/amemgym/tests -v
+      - name: Parse example config and bridge schema
+        run: |
+          python -m json.tool integrations/amemgym/mace_agent_config.example.json >/dev/null
+          python -m json.tool integrations/amemgym/mace_amemgym_bridge_v1.schema.json >/dev/null
