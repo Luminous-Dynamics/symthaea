@@ -118,10 +118,17 @@ def maximum_safe_rectangles(agents,supported,safe_joint):
             if card==max_card: best.append({a:list(choice[i]) for i,a in enumerate(agents)}|{'cardinality':card})
     return max_card,best
 
-def minimum_safe_rectangle_cover(agents,supported,safe_joint,candidate_cap=None):
+def minimum_safe_rectangle_cover(agents,supported,safe_joint,candidate_cap=None,optimal_cover_cap=None):
     """Exact minimum set of safe Cartesian rectangles covering the safe joint relation."""
     safe_vectors=sorted(safe_joint)
+    if optimal_cover_cap is not None:
+        require(isinstance(optimal_cover_cap,int) and not isinstance(optimal_cover_cap,bool)
+                and optimal_cover_cap>0,"optimal_cover_cap_invalid")
     if not safe_vectors:
+        if optimal_cover_cap is not None and optimal_cover_cap<1:
+            return {"complete":False,"status":"UNKNOWN_OPTIMAL_COVER",
+                    "minimum_cover_count":0,"optimal_cover_count":None,"covers":[],
+                    "rectangle_candidate_count":0,"safe_rectangle_count":0,"coverage":None}
         return {"complete":True,"status":"COMPLETE","minimum_cover_count":0,
                 "optimal_cover_count":1,"covers":[[]],"rectangle_candidate_count":0,
                 "safe_rectangle_count":0,"coverage":1.0}
@@ -180,17 +187,31 @@ def minimum_safe_rectangle_cover(agents,supported,safe_joint,candidate_cap=None)
         return best
     minimum_count=minimum(0)
     found=set()
+    cap_exceeded=False
     def enumerate_optimal(covered,chosen):
+        nonlocal cap_exceeded
+        if cap_exceeded:
+            return
         if covered==full:
             found.add(tuple(sorted(chosen)))
+            if optimal_cover_cap is not None and len(found)>optimal_cover_cap:
+                cap_exceeded=True
             return
         remaining=minimum(covered)
         first=next(i for i in range(len(safe_vectors)) if not (covered&(1<<i)))
         for j in containing[first]:
+            if cap_exceeded:
+                return
             next_mask=covered|rectangles[j]["mask"]
             if next_mask!=covered and 1+minimum(next_mask)==remaining:
                 enumerate_optimal(next_mask,chosen+[j])
     enumerate_optimal(0,[])
+    if cap_exceeded:
+        return {"complete":False,"status":"UNKNOWN_OPTIMAL_COVER",
+                "minimum_cover_count":minimum_count,"optimal_cover_count":None,
+                "covers":[],"rectangle_candidate_count":examined,
+                "safe_rectangle_count":len(rectangles),
+                "optimal_cover_cap":optimal_cover_cap,"coverage":None}
     covers=[]
     for solution in sorted(found):
         covers.append([{
