@@ -400,6 +400,7 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
     target_role = op.get("target_role")
     if target_role not in roles:
         raise ValueError("edit target role is not in the declared output set")
+    target_case = role_map[target_role]
     expected_protected = [role for role in roles if role != target_role]
     if sidecar.get("protected_roles") != expected_protected:
         raise ValueError("protected-role inventory must be exactly all non-target roles")
@@ -468,7 +469,6 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
     expected_quantized = [_quantize_pcm16(value) for value in expected_remix]
     remix_exact = actual_remix == expected_quantized
 
-    target_case = role_map[target_role]
     identifiable = target_case["reference"]["mixture"]["status"] != "ambiguous"
     identifiability = (
         "identified_in_synthetic_fixture" if identifiable
