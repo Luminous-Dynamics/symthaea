@@ -21,9 +21,9 @@ jobs:
       - name: Format standalone Rust evaluator
         run: cargo fmt --manifest-path research/mace-decision-value-v0-1/Cargo.toml -- --check
       - name: Run decision-value and decision-critical tests
-        run: cargo test --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+        run: cargo test --locked --manifest-path research/mace-decision-value-v0-1/Cargo.toml
       - name: Strict Clippy
-        run: cargo clippy --manifest-path research/mace-decision-value-v0-1/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked --manifest-path research/mace-decision-value-v0-1/Cargo.toml --all-targets -- -D warnings
       - name: Install pinned schema validator
         run: python3 -m pip install --disable-pip-version-check jsonschema==4.26.0
       - name: Validate schemas and independent known answers
