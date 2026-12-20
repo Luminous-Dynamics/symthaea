@@ -1,79 +1,31 @@
 #!/bin/sh
-# Sovereign Scan — one-liner installer
-# Usage: curl -sL install.nixforhumanity.org/scan.sh | sh
+# Sovereign Scan public installer is temporarily retired.
 #
-# Downloads and runs the system scanner, then opens the browser.
-# No installation needed — runs once and exits.
+# The former install.nixforhumanity.org hostname is no longer controlled by
+# Luminous Dynamics. The referenced nixforhumanity GitHub repository has no
+# published releases, so this script must not attempt to download or execute
+# an unverified binary.
+#
+# Use the maintained Symthaea source repository and its local build
+# documentation for development. A public installer will return only after
+# a signed, checksum-verified GitHub release and a controlled .io delivery
+# endpoint have both been deployed and tested.
 
-set -e
+set -eu
 
-REPO="Luminous-Dynamics/nixforhumanity"
-BINARY="sovereign-scan"
+cat <<'NOTICE'
+Sovereign Scan public installer is not currently available.
 
-# Detect OS and arch
-OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-ARCH="$(uname -m)"
+The former installer domain is unowned and the old binary release endpoint
+has no published release. No download or execution has been attempted.
 
-case "$ARCH" in
-    x86_64|amd64) ARCH="x86_64" ;;
-    aarch64|arm64) ARCH="aarch64" ;;
-    *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
-esac
+Source and current project status:
+  https://github.com/Luminous-Dynamics/symthaea
 
-case "$OS" in
-    linux) TARGET="${BINARY}-${ARCH}-unknown-linux-gnu" ;;
-    darwin) TARGET="${BINARY}-${ARCH}-apple-darwin" ;;
-    *) echo "Unsupported OS: $OS (use Windows installer instead)"; exit 1 ;;
-esac
+Organization:
+  https://luminousdynamics.io/projects/
 
-echo ""
-echo "  ╔══════════════════════════════════════════╗"
-echo "  ║   Sovereign Scan — NixOS Migration Aid   ║"
-echo "  ║   install.nixforhumanity.org             ║"
-echo "  ╚══════════════════════════════════════════╝"
-echo ""
+Do not use historical install.nixforhumanity.org commands.
+NOTICE
 
-# Download
-TMPDIR="${TMPDIR:-/tmp}"
-DEST="$TMPDIR/$BINARY"
-
-echo "Downloading scanner for $OS/$ARCH..."
-if command -v curl >/dev/null 2>&1; then
-    curl -sL "https://github.com/${REPO}/releases/latest/download/${TARGET}" -o "$DEST"
-elif command -v wget >/dev/null 2>&1; then
-    wget -q "https://github.com/${REPO}/releases/latest/download/${TARGET}" -O "$DEST"
-else
-    echo "Error: curl or wget required"
-    exit 1
-fi
-
-chmod +x "$DEST"
-
-echo "Scanning your system..."
-echo ""
-
-# Run in serve mode (browser connects via WebSocket)
-if [ "$1" = "--json" ]; then
-    exec "$DEST"
-elif [ "$1" = "--pretty" ]; then
-    exec "$DEST" --pretty
-else
-    # Default: serve mode — open browser
-    "$DEST" --serve &
-    SCAN_PID=$!
-    sleep 1
-
-    # Try to open browser
-    URL="https://install.nixforhumanity.org"
-    if command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$URL" 2>/dev/null || true
-    elif command -v open >/dev/null 2>&1; then
-        open "$URL" 2>/dev/null || true
-    else
-        echo "Open $URL in your browser"
-    fi
-
-    echo "Scanner running. Browser should open automatically."
-    echo "Press Ctrl+C to stop."
-    wait $SCAN_PID
-fi
+exit 1
