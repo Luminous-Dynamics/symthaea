@@ -80,6 +80,11 @@ def synthetic_fixture(model):
             "path_length_histogram": {"1": 138, "2": 180, "3": 24},
             "all_transition_partials_safe": True,
         },
+        "selected_transition": {
+            "source_action_sets": {"A": ["hold"], "B": ["hold"], "C": ["repair"]},
+            "target_action_sets": {"A": ["repair"], "B": ["repair"], "C": ["hold"]},
+            "expected_shortest_path_edges": 3,
+        },
     }
 
 
@@ -104,6 +109,10 @@ class SafeModeLatticeTests(unittest.TestCase):
         self.assertEqual(report["reachable_pair_count"], 342)
         self.assertEqual(report["maximum_shortest_path_edges"], 3)
         self.assertTrue(report["all_transition_partials_safe"])
+        selected = report["selected_transition"]
+        self.assertFalse(selected["direct_bridge_available"])
+        self.assertEqual(selected["shortest_path_edges"], 3)
+        self.assertTrue(selected["all_partial_states_safe"])
 
     def test_candidate_rectangles_partition_into_19_safe_and_8_unsafe(self):
         self.assertEqual(self.enumeration["candidate_rectangle_count"], 27)
