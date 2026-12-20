@@ -455,3 +455,158 @@ def verify_temporal_contract_switching(
                             bridge_unsafe += 1
                             break
 
+
+            route_sha = canonical_digest({
+                "source": source_id, "target": target_id,
+                "source_state": state, "target_state": target_state,
+                "epoch": epoch,
+            })
+
+            # Canonical protocol and every event prefix.
+            checked, events = event_prefixes_for_transaction(
+                agents, source_order, target_order, state, target_state,
+                model_sha, route_sha, epoch, max_events,
+            )
+            protocol_transactions += 1
+            protocol_event_prefixes += checked
+            protocol_events += events
+            maximum_events_per_transaction = max(maximum_events_per_transaction,
+                                                 events)
+
+            # Lose each ACK exactly once, retry it, and require an explicit ACK.
+            for phase in PHASES:
+                for lost_agent in agents:
+                    ack_trials += 1
+                    tx = ProtocolTransaction(agents, source_order, target_order,
+                                             state, target_state, model_sha,
+                                             route_sha, epoch, max_events)
+                    recovered = tx.resume(drop_ack=(phase, lost_agent))
+                    require(recovered and tx.status == "COMPLETE",
+                            "ack_loss_recovery_failed")
+                    require(tx.events == 4 * len(agents) + 1,
+                            "ack_loss_retry_message_accounting_mismatch")
+                    ack_loss_recovery_events_total += tx.events
+                    ack_recovered += 1
+
+            # Restart every participant at every nonterminal event prefix.
+            canonical_events = []
+            for phase in PHASES:
+                canonical_events.extend(("INSTALL", phase, a) for a in agents)
+                canonical_events.extend(("ACK", phase, a) for a in agents)
+            for prefix_length in range(1, len(canonical_events)):
+                for restarting_agent in agents:
+                    restart_trials += 1
+                    tx = ProtocolTransaction(agents, source_order, target_order,
+                                             state, target_state, model_sha,
+                                             route_sha, epoch, max_events)
+                    for kind, phase, agent in canonical_events[:prefix_length]:
+                        if kind == "INSTALL":
+                            result = tx.install(agent, phase, tx.generation,
+                                                model_sha, route_sha, epoch)
+                        else:
+                            result = tx.ack(agent, phase, tx.generation,
+                                            model_sha, route_sha, epoch)
+                        require(result in {"IN_PROGRESS", "COMPLETE"},
+                                "restart_prefix_event_failed")
+                    old_generation = tx.generation
+                    result = tx.restart(restarting_agent)
+                    require(result == "IN_PROGRESS", "restart_rejected")
+                    # A delayed ACK from the prior generation must not revive
+                    # an obsolete phase's acknowledgement.
+                    stale = tx.ack(restarting_agent, tx.phase, old_generation,
+                                   model_sha, route_sha, epoch)
+                    require(stale == "IGNORED_STALE", "stale_ack_not_fenced")
+                    require(tx._check_safe(), "restart_prefix_unsafe")
+                    require(tx.resume(), "restart_recovery_failed")
+                    require(tx.status == "COMPLETE", "restart_did_not_complete")
+                    restart_recovery_events_total += tx.events
+                    maximum_restart_recovery_events = max(
+                        maximum_restart_recovery_events, tx.events
+                    )
+                    restart_recovered += 1
+
+    # Temporal behavior: under the explicit compliant-service assumption,
+    # every agent receives one turn in each N-step cycle.
+    liveness_checks = 0
+    for contract in contracts:
+        order = list(contract["priority_order"])
+        for initial_cursor in agents:
+            state = {"active": None, "cursor": initial_cursor}
+            served = []
+            for _ in range(len(agents)):
+                owner = state["cursor"]
+                enter = {a: ("enter" if a == owner else "wait") for a in agents}
+                state, safe = transition(order, state, enter)
+                require(safe and state["active"] == owner,
+                        "compliant_enter_transition_failed")
+                exit_action = {a: ("exit" if a == owner else "wait") for a in agents}
+                state, safe = transition(order, state, exit_action)
+                require(safe and state["active"] is None,
+                        "compliant_exit_transition_failed")
+                served.append(owner)
+            require(set(served) == set(agents) and len(served) == len(set(served)),
+                    "bounded_round_robin_service_failed")
+            liveness_checks += 1
+
+    result = {
+        "search_status": "COMPLETE",
+        "model_sha256": model_sha,
+        "agent_count": len(agents),
+        "contract_count": len(contracts),
+        "directed_contract_transitions": len(contract_pairs),
+        "reachable_contract_states_per_transition": len(states),
+        "stateful_transactions": protocol_transactions,
+        "naive_direct_update_schedule_count": naive_schedules,
+        "naive_direct_update_safe_schedule_count": naive_safe,
+        "naive_direct_update_unsafe_schedule_count": naive_unsafe,
+        "bridge_install_order_schedule_count": bridge_schedules,
+        "bridge_intermediate_prefixes_checked": bridge_prefixes,
+        "bridge_unsafe_prefixes": bridge_unsafe,
+        "protocol_control_events": protocol_events,
+        "protocol_event_prefixes_checked": protocol_event_prefixes,
+        "protocol_unsafe_prefixes": 0,
+        "maximum_events_per_transaction": maximum_events_per_transaction,
+        "ack_loss_trials": ack_trials,
+        "ack_loss_recovered": ack_recovered,
+        "ack_loss_recovery_control_events": ack_loss_recovery_events_total,
+        "ack_loss_extra_control_events": ack_loss_recovery_events_total -
+            ack_trials * 4 * len(agents),
+        "restart_prefix_participant_trials": restart_trials,
+        "restart_recovered": restart_recovered,
+        "restart_recovery_control_events": restart_recovery_events_total,
+        "maximum_restart_recovery_control_events": maximum_restart_recovery_events,
+        "temporal_liveness_checks": liveness_checks,
+        "temporal_liveness_failures": 0,
+        "messages_per_transaction": 4 * len(agents),
+    }
+    for key, expected in fixture.get("expected", {}).items():
+        actual = result.get(key)
+        if isinstance(expected, float):
+            require(actual is not None and abs(actual - expected) < 1e-9,
+                    f"known_answer_mismatch:{key}:got={actual!r}:expected={expected!r}")
+        else:
+            require(actual == expected,
+                    f"known_answer_mismatch:{key}:got={actual!r}:expected={expected!r}")
+    require(bridge_unsafe == 0, "bridge_protocol_has_unsafe_prefix")
+    require(ack_trials == ack_recovered, "not_all_ack_losses_recovered")
+    require(restart_trials == restart_recovered, "not_all_restarts_recovered")
+    return result
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    model = json.loads((root / "fixtures" / "temporal_contract_switching_v0_1.json").read_text())
+    fixture = json.loads((root / "fixtures" / "temporal_contract_switching_protocol_v0_1.json").read_text())
+    report = verify_temporal_contract_switching(model["model"], fixture)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    print(
+        f"PASS: {report['stateful_transactions']} stateful transitions; "
+        f"{report['bridge_unsafe_prefixes']} unsafe bridge prefixes; "
+        f"{report['ack_loss_recovered']}/{report['ack_loss_trials']} ACK-loss recoveries; "
+        f"{report['restart_recovered']}/{report['restart_prefix_participant_trials']} restart recoveries"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
