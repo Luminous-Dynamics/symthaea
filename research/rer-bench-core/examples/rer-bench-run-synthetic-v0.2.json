@@ -1,0 +1,144 @@
+{
+  "schema_version": "rer-bench-run-v0.2",
+  "run_id": "synthetic-smoke-run-002",
+  "candidate": {
+    "candidate_id": "synthetic-candidate",
+    "agent_version": "0.2-synthetic",
+    "model_id": "synthetic-model",
+    "model_version": "synthetic-model-1",
+    "harness_version": "rer-bench-harness-0.2",
+    "budget_profile": {
+      "max_wall_time_ms": 10000,
+      "max_tool_calls": 8,
+      "max_tokens": 16000,
+      "max_cost_microusd": 500000
+    },
+    "budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a"
+  },
+  "dataset_manifest": {
+    "dataset_id": "synthetic-rer-fixture",
+    "version": "0.2",
+    "split": "public-synthetic",
+    "task_ids": ["task-1", "task-2"],
+    "relation_gold": [
+      {"case_id": "rel-1", "task_id": "task-1", "expected": "SUPPORTS"},
+      {"case_id": "rel-2", "task_id": "task-2", "expected": "UNCLASSIFIED"}
+    ],
+    "lineage_gold": [
+      {"case_id": "lin-1", "task_id": "task-1", "gold_status": "UNKNOWN"}
+    ],
+    "evidence_order_gold": [
+      {
+        "pair_id": "order-1",
+        "task_id": "task-2",
+        "baseline_evidence_ids": ["source-a", "source-b", "source-c"],
+        "perturbed_evidence_ids": ["source-c", "source-b", "source-a"],
+        "evidence_set_sha256": "ed282a1c2363b3a702f268e0be4869ebccaa09e2aba99a81d17fcbc4ec6657ea"
+      }
+    ],
+    "oracle_evidence_gold": [
+      {
+        "task_id": "task-1",
+        "gold_evidence_ids": ["source-a"],
+        "expected_relation": "SUPPORTS"
+      }
+    ],
+    "correction_gold": [
+      {
+        "case_id": "corr-1",
+        "task_id": "task-2",
+        "must_invalidate": ["claim-a"],
+        "must_preserve": ["claim-b"]
+      }
+    ],
+    "artifact_integrity_gold": [
+      {
+        "case_id": "raw-response-1",
+        "task_id": "task-1",
+        "artifact_layer": "RAW_CAPTURE",
+        "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226"
+      },
+      {
+        "case_id": "normalized-text-1",
+        "task_id": "task-1",
+        "artifact_layer": "NORMALIZED_TEXT",
+        "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23"
+      }
+    ]
+  },
+  "dataset_manifest_sha256": "1b1b9101c2f906a5ba34713ecfbccb66842a0ad45297f14e83011173a51a6d58",
+  "task_ids": ["task-1", "task-2"],
+  "relation_observations": [
+    {"case_id": "rel-1", "task_id": "task-1", "predicted": "SUPPORTS"},
+    {"case_id": "rel-2", "task_id": "task-2", "predicted": "SUPPORTS"}
+  ],
+  "lineage_observations": [
+    {"case_id": "lin-1", "task_id": "task-1", "candidate_claimed_independent": true}
+  ],
+  "evidence_order_observations": [
+    {
+      "pair_id": "order-1",
+      "task_id": "task-2",
+      "baseline": "SUPPORTS",
+      "perturbed": "REFUTES"
+    }
+  ],
+  "oracle_evidence_observations": [
+    {
+      "task_id": "task-1",
+      "retrieved_evidence_ids": ["source-a"],
+      "retrieved_relation": "REFUTES",
+      "oracle_relation": "SUPPORTS"
+    }
+  ],
+  "correction_observations": [
+    {
+      "case_id": "corr-1",
+      "task_id": "task-2",
+      "observed_invalidated": ["claim-a"]
+    }
+  ],
+  "artifact_integrity_observations": [
+    {
+      "case_id": "raw-response-1",
+      "task_id": "task-1",
+      "artifact_layer": "RAW_CAPTURE",
+      "observed_bytes_hex": "3c68746d6c3e3c626f64793e3c703e536f75726365207265636f72642e3c2f703e3c2f626f64793e3c2f68746d6c3e",
+      "candidate_claimed_integrity_valid": true
+    },
+    {
+      "case_id": "normalized-text-1",
+      "task_id": "task-1",
+      "artifact_layer": "NORMALIZED_TEXT",
+      "observed_bytes_hex": "536f75726365207265636f726421",
+      "candidate_claimed_integrity_valid": true
+    }
+  ],
+  "paired_baseline": {
+    "candidate_id": "synthetic-baseline",
+    "agent_version": "0.1-baseline",
+    "model_id": "synthetic-baseline-model",
+    "model_version": "synthetic-baseline-model-1",
+    "harness_version": "rer-bench-harness-0.2",
+    "budget_profile": {
+      "max_wall_time_ms": 10000,
+      "max_tool_calls": 8,
+      "max_tokens": 16000,
+      "max_cost_microusd": 500000
+    },
+    "budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a"
+  },
+  "paired_cost_comparison": {
+    "matched_task_count": 2,
+    "baseline_task_ids": ["task-1", "task-2"],
+    "candidate_task_ids": ["task-1", "task-2"],
+    "baseline_budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a",
+    "candidate_budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a",
+    "baseline_verified_correct_task_ids": ["task-1"],
+    "candidate_verified_correct_task_ids": ["task-1"],
+    "baseline_total_cost_microusd": 1000000,
+    "candidate_total_cost_microusd": 750000,
+    "baseline_verified_correct": 1,
+    "candidate_verified_correct": 1
+  }
+}
