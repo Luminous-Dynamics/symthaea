@@ -106,7 +106,12 @@ impl ByteSpan {
             byte_end,
             &quote_sha256,
         );
-        Ok(Self { byte_start, byte_end, quote_sha256, span_sha256 })
+        Ok(Self {
+            byte_start,
+            byte_end,
+            quote_sha256,
+            span_sha256,
+        })
     }
 }
 
@@ -122,7 +127,11 @@ fn span_identity_digest(
     // externally supplied artifact identifier contains separator bytes.
     let mut identity = Vec::new();
     identity.extend_from_slice(b"rer-span-v3\0");
-    for field in [artifact_id.as_bytes(), artifact_sha256.as_bytes(), quote_sha256.as_bytes()] {
+    for field in [
+        artifact_id.as_bytes(),
+        artifact_sha256.as_bytes(),
+        quote_sha256.as_bytes(),
+    ] {
         identity.extend_from_slice(&(field.len() as u64).to_be_bytes());
         identity.extend_from_slice(field);
     }
@@ -167,10 +176,7 @@ pub struct ClaimSourceRelation {
 impl ClaimSourceRelation {
     /// Retrieved evidence begins UNCLASSIFIED. URL or quote presence cannot
     /// promote the relation.
-    pub fn unclassified(
-        claim_id: impl Into<String>,
-        artifact_id: impl Into<String>,
-    ) -> Self {
+    pub fn unclassified(claim_id: impl Into<String>, artifact_id: impl Into<String>) -> Self {
         Self {
             claim_id: claim_id.into(),
             artifact_id: artifact_id.into(),
@@ -260,7 +266,6 @@ pub enum RelationError {
     ClassifierSpanMissing,
     Integrity(IntegrityError),
 }
-
 
 /// An independently authored truth outcome. This is a separate type from a
 /// claim-source classifier receipt: a relation classifier cannot populate it
@@ -410,7 +415,10 @@ pub fn compare_source_families(
     left: &SourceLineage,
     right: &SourceLineage,
 ) -> SourceFamilyRelation {
-    match (left.origin_family.as_deref(), right.origin_family.as_deref()) {
+    match (
+        left.origin_family.as_deref(),
+        right.origin_family.as_deref(),
+    ) {
         (Some(a), Some(b)) if a == b => SourceFamilyRelation::SameKnownFamily,
         _ if !left
             .shared_dependencies
@@ -459,7 +467,10 @@ impl DependencyGraph {
         }
         self.edges.entry(prerequisite.clone()).or_default();
         self.edges.entry(dependent.clone()).or_default();
-        self.edges.entry(prerequisite).or_default().insert(dependent);
+        self.edges
+            .entry(prerequisite)
+            .or_default()
+            .insert(dependent);
         Ok(())
     }
 
@@ -503,10 +514,7 @@ impl DependencyGraph {
     }
 
     /// Return the changed node and all transitive dependents.
-    pub fn invalidation_closure(
-        &self,
-        changed_node: &str,
-    ) -> Result<BTreeSet<String>, GraphError> {
+    pub fn invalidation_closure(&self, changed_node: &str) -> Result<BTreeSet<String>, GraphError> {
         self.validate_acyclic()?;
         if !self.edges.contains_key(changed_node) {
             return Err(GraphError::UnknownNode);
@@ -580,11 +588,7 @@ pub fn two_sided_inclusion_gate(reference_passed: bool, noop_passed: bool) -> bo
 }
 
 /// Apply a deterministic byte mutation to fixture bytes.
-pub fn flip_byte(
-    bytes: &mut [u8],
-    offset: usize,
-    xor_mask: u8,
-) -> Result<(), IntegrityError> {
+pub fn flip_byte(bytes: &mut [u8], offset: usize, xor_mask: u8) -> Result<(), IntegrityError> {
     let byte = bytes
         .get_mut(offset)
         .ok_or(IntegrityError::InvalidUtf8OrOutOfRangeSpan)?;
@@ -724,7 +728,13 @@ mod tests {
         );
         let relation = ClaimSourceRelation::unclassified("c1", "a1");
         relation
-            .validate("c1", "A different scientific claim", &artifact, body, "prefix-1")
+            .validate(
+                "c1",
+                "A different scientific claim",
+                &artifact,
+                body,
+                "prefix-1",
+            )
             .unwrap();
         assert_eq!(relation.state, ClaimRelationState::Unclassified);
         assert_eq!(relation.span, None);
@@ -999,11 +1009,7 @@ mod tests {
         let invalidated = graph.invalidation_closure("artifact-a").unwrap();
         assert_eq!(
             invalidated,
-            BTreeSet::from([
-                "artifact-a".into(),
-                "claim-a".into(),
-                "decision-a".into()
-            ])
+            BTreeSet::from(["artifact-a".into(), "claim-a".into(), "decision-a".into()])
         );
         assert!(!invalidated.contains("claim-b"));
     }
