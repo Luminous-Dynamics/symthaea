@@ -1,5 +1,8 @@
 # Leptos NixOS Installer Plan
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## Discovery: We Already Have It
 
 `symthaea-web` (crates/symthaea-web/) is a Leptos 0.8 CSR app that:
@@ -38,7 +41,7 @@
 
 5. **Route: `/install`**
    - Maps to the installer page
-   - Default route for install.nixforhumanity.org
+   - Default route for the former installer hostname (retired; use an owned .io host only after deployment verification)
 
 ## Architecture
 
@@ -133,4 +136,4 @@ We remove:
 | 2 | Port AppDatabase to Leptos component (paste → match → report) | 1 |
 | 3 | Wire conversation to worker (sovereign_chat action) | 1 |
 | 4 | Config preview + deploy panel components | 1 |
-| 5 | Deploy to install.nixforhumanity.org, retire JS portal | 1 |
+| 5 | Deploy to the former installer hostname (retired; use an owned .io host only after deployment verification), retire JS portal | 1 |
