@@ -1,0 +1,377 @@
+{
+  "schema_version": "sdcb-noisy-pole-swap-m0-v1",
+  "title": "Noisy finite-sample pole-swap intervention benchmark",
+  "status": "synthetic-finite-binomial-known-answer;python-exact-verifier-authored;rust-reference-authored-not-compiled",
+  "provenance": {
+    "umbrella_issue": 13691,
+    "noisy_composition_issue": 14260,
+    "multi_pole_symmetry_pr": 14652,
+    "multi_pole_symmetry_head": "55c3d582ec1234d8d0762ca02eecfdea793ed144",
+    "input_port_bridge_pr": 14650,
+    "input_port_bridge_head": "f1ccaee31507bdaf11ef2282651923a1188efb8e",
+    "decision_support_adapter_pr": 14243,
+    "sequential_policy_adapter_pr": 14258,
+    "finite_family_test_owner_issue": 14185,
+    "finite_outcome_reference_issue": 14218,
+    "nuisance_trajectory_owner_issue": 14230,
+    "composite_null_induction_owner_issue": 14222,
+    "terminal_policy_oracle_issue": 13567,
+    "evidence_transition_owner_issue": 13805
+  },
+  "model": {
+    "worlds": [
+      "world_a",
+      "world_b"
+    ],
+    "alpha": "1/20",
+    "target_power": "4/5",
+    "observation_model": "For a frozen channel and nuisance member, each observation is Bernoulli(p), independent conditional on one episode-persistent p. The count k is sufficient for the declared iid Bernoulli law.",
+    "structural_layer": {
+      "upstream_relation": "The underlying multi-pole upstream transfer function is invariant under pole permutation; the M0 upstream binary channel is an identical-law negative control, not a replacement for the full dynamical proof.",
+      "sensor_inlet_relation": "The structural inlet intervention separates the sensor parameter, but the M0 response is deliberately noisy and retains overlapping finite-sample distributions.",
+      "structural_identifiability_implies_power": false
+    },
+    "channels": {
+      "upstream": {
+        "world_a_probability": "1/2",
+        "world_b_probability": "1/2",
+        "complete_declared_law_equal": true,
+        "best_power_upper_bound": "1/20",
+        "expected_disposition": "NON_IDENTIFYING_EQUIVALENCE_CLASS"
+      },
+      "sensor_inlet": {
+        "world_a_alternative_family": [
+          "13/20",
+          "7/10",
+          "3/4"
+        ],
+        "world_b_null_family": [
+          "1/4",
+          "3/10",
+          "7/20"
+        ],
+        "nuisance_contract": {
+          "scope": "one unknown member is fixed for the complete measurement episode",
+          "dynamics": "conditionally iid observations given the episode-level Bernoulli parameter",
+          "family_geometry": "finite world-conditioned nuisance families; the null and alternative least-favourable members are optimized independently, giving a conservative rectangular robust-test contract",
+          "coupling": "cross-world shared-offset coupling, cross-device common cause, and cross-channel calibration covariance are not represented in M0",
+          "not_claimed": "This is not a continuous calibration-offset interval or a physical sensor noise model."
+        },
+        "expected_disposition": "POWER_CERTIFIED_ONLY_AT_OR_ABOVE_DECLARED_SAMPLE_FRONTIER"
+      },
+      "independent_reference": {
+        "world_a_alternative_probability": "4/5",
+        "world_b_null_probability": "1/5",
+        "nuisance_contract": {
+          "scope": "separate reference-channel law",
+          "ancestry_id": "reference-chain-m0-independent-v1",
+          "uncertainty_family": "simple known-answer Bernoulli pair for M0 only",
+          "coupled_to_sensor_inlet": false
+        },
+        "expected_disposition": "REFERENCE_CHANNEL_POWER_CERTIFICATE_ONLY_AFTER_ANCESTRY_VALIDATION"
+      },
+      "nuisance_only": {
+        "world_a_probability": "1/2",
+        "world_b_probability": "1/2",
+        "entropy_bits": "1",
+        "world_information_bits": "0",
+        "best_power_upper_bound": "1/20",
+        "expected_disposition": "ZERO_WORLD_INFORMATION_NEGATIVE_CONTROL"
+      }
+    },
+    "out_of_family_control": {
+      "channel": "sensor_inlet",
+      "probability": "1/2",
+      "membership": "outside both declared sensor-inlet families",
+      "expected_disposition": "MODEL_REVISION_REQUIRED_OR_UNRESOLVED; never force world_a/world_b",
+      "limitation": "The M0 LRT alone is not an adequate model-criticism test; this row is a frozen evaluator control for future adequacy integration."
+    },
+    "resource_dimensions": {
+      "sensor_inlet": [
+        "sample_slots",
+        "actuator_energy",
+        "calibration_operations"
+      ],
+      "independent_reference": [
+        "sample_slots",
+        "reference_operations",
+        "traceability_cost"
+      ],
+      "rule": "Keep resource dimensions separate; M0 sample counts are not a cost-equivalence claim."
+    }
+  },
+  "test_cases": [
+    {
+      "id": "sensor-inlet-n16",
+      "channel": "sensor_inlet",
+      "n": 16,
+      "p0": "7/20",
+      "p1": "13/20",
+      "alpha": "1/20",
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "13/20",
+        "7/10",
+        "3/4"
+      ],
+      "expected_disposition": "UNDERPOWERED",
+      "expected": {
+        "boundary_k": 9,
+        "boundary_randomization": "3557830397610910103/5793511140218673872",
+        "size": "1/20",
+        "power": "627614061891452595089/802816000000000000000",
+        "dual_weight": "169/49",
+        "dual_upper": "627614061891452595089/802816000000000000000",
+        "gap": "0"
+      }
+    },
+    {
+      "id": "sensor-inlet-n17",
+      "channel": "sensor_inlet",
+      "n": 17,
+      "p0": "7/20",
+      "p1": "13/20",
+      "alpha": "1/20",
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "13/20",
+        "7/10",
+        "3/4"
+      ],
+      "expected_disposition": "POWER_TARGET_MET",
+      "expected": {
+        "boundary_k": 9,
+        "boundary_randomization": "15301014985343742478/80022872624270432857",
+        "size": "1/20",
+        "power": "371092542361073309621/458752000000000000000",
+        "dual_weight": "13/7",
+        "dual_upper": "371092542361073309621/458752000000000000000",
+        "gap": "0"
+      }
+    },
+    {
+      "id": "independent-reference-n3",
+      "channel": "independent_reference",
+      "n": 3,
+      "p0": "1/5",
+      "p1": "4/5",
+      "alpha": "1/20",
+      "null_family": [
+        "1/5"
+      ],
+      "alternative_family": [
+        "4/5"
+      ],
+      "expected_disposition": "UNDERPOWERED",
+      "expected": {
+        "boundary_k": 2,
+        "boundary_randomization": "7/16",
+        "size": "1/20",
+        "power": "17/25",
+        "dual_weight": "4",
+        "dual_upper": "17/25",
+        "gap": "0"
+      }
+    },
+    {
+      "id": "independent-reference-n4",
+      "channel": "independent_reference",
+      "n": 4,
+      "p0": "1/5",
+      "p1": "4/5",
+      "alpha": "1/20",
+      "null_family": [
+        "1/5"
+      ],
+      "alternative_family": [
+        "4/5"
+      ],
+      "expected_disposition": "POWER_TARGET_MET",
+      "expected": {
+        "boundary_k": 2,
+        "boundary_randomization": "19/128",
+        "size": "1/20",
+        "power": "421/500",
+        "dual_weight": "1",
+        "dual_upper": "421/500",
+        "gap": "0"
+      }
+    },
+    {
+      "id": "sensor-inlet-expanded-alt-n17",
+      "channel": "sensor_inlet_family_expansion_control",
+      "n": 17,
+      "p0": "7/20",
+      "p1": "3/5",
+      "alpha": "1/20",
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "3/5"
+      ],
+      "expected_disposition": "UNDERPOWERED_AFTER_HARDER_ALTERNATIVE_ADDED",
+      "expected": {
+        "boundary_k": 9,
+        "boundary_randomization": "15301014985343742478/80022872624270432857",
+        "size": "1/20",
+        "power": "26970925961320844321117619/40182711099927547607421875",
+        "dual_weight": "86566749478060032/32917676933060647",
+        "dual_upper": "26970925961320844321117619/40182711099927547607421875",
+        "gap": "0"
+      }
+    }
+  ],
+  "scoring": {
+    "structural_equivalence_false_split_rate_target": "0",
+    "false_singleton_under_overlap_target": "0",
+    "family_wise_type_i_alpha": "1/20",
+    "minimum_worst_case_power_target": "4/5",
+    "exact_primal_dual_gap_target": "0",
+    "unsupported_continuous_family_claims_target": "0",
+    "stale_or_wrong_ancestry_receipt_acceptance_target": "0",
+    "action_authorization_from_statistical_evaluator_target": "0",
+    "convex_mixture_overlap_false_resolution_target": "0",
+    "minimum_sample_frontier_exactness_target": "100% exact match; n-1 below target and n at/above target for every frozen effect size"
+  },
+  "claim_boundary": [
+    "Finite, exact, iid Bernoulli trajectory laws only.",
+    "No continuous nuisance-family or general time-varying drift guarantee.",
+    "No shared cross-channel or cross-device common-cause model.",
+    "No physical calibration, metrological traceability, or sensor conformance claim.",
+    "No integration claim with the #13567 policy oracle; only a test-value adapter contract is specified.",
+    "No production execution or action-authorization capability.",
+    "No SOTA or industry-superiority result."
+  ],
+  "convex_mixture_overlap_control": {
+    "id": "convex-mixture-overlap-control-n1",
+    "channel": "composite_sensor_inlet_family",
+    "observation_space": [
+      "failure",
+      "success"
+    ],
+    "null_members": [
+      {
+        "id": "null_low",
+        "p": "1/4",
+        "law": [
+          "3/4",
+          "1/4"
+        ]
+      },
+      {
+        "id": "null_high",
+        "p": "3/4",
+        "law": [
+          "1/4",
+          "3/4"
+        ]
+      }
+    ],
+    "alternative_member": {
+      "id": "alternative_mid",
+      "p": "1/2",
+      "law": [
+        "1/2",
+        "1/2"
+      ]
+    },
+    "least_favourable_null_mixture_weights": [
+      "1/2",
+      "1/2"
+    ],
+    "least_favourable_null_mixture_law": [
+      "1/2",
+      "1/2"
+    ],
+    "alternative_law": [
+      "1/2",
+      "1/2"
+    ],
+    "total_variation_distance": "0",
+    "test": {
+      "rejection_probability_by_outcome": [
+        "1/20",
+        "1/20"
+      ]
+    },
+    "null_member_sizes": [
+      "1/20",
+      "1/20"
+    ],
+    "alternative_power": "1/20",
+    "dual_certificate": {
+      "null_mixture_weights": [
+        "1/2",
+        "1/2"
+      ],
+      "sum_of_null_weights": "1",
+      "dual_objective": "1/20",
+      "primal_power": "1/20",
+      "primal_dual_gap": "0"
+    },
+    "maximin_power_upper_bound": "1/20",
+    "expected_disposition": "UNRESOLVED_MIXTURE_OVERLAP_NO_ROBUST_DISCRIMINATION",
+    "rationale": "The convex hull of the two null laws contains the alternative law. Therefore every test whose size is at most alpha under each null member has power at most alpha under the alternative member."
+  },
+  "sensor_inlet_minimum_sample_frontier": [
+    {
+      "p0": "7/20",
+      "p1": "11/20",
+      "gap": "1/5",
+      "minimum_n": 38,
+      "power_at_n": "42734989718862676084315205906733364821448373599302534361803368790693273363385189501/53168158543287243996367311880324877242829740441600000000000000000000000000000000000",
+      "power_at_n_minus_1": "649034980956639959342243611878528470676944422796179017437318032270956633786558521/817971669896726830713343259697305803735842160640000000000000000000000000000000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "3/5",
+      "gap": "1/4",
+      "minimum_n": 24,
+      "power_at_n": "616378296909561547558749332024305448217/768841475042354542411997318267822265625",
+      "power_at_n_minus_1": "9226518857741216253628303381985099481/11828330385266992960184574127197265625"
+    },
+    {
+      "p0": "7/20",
+      "p1": "5/8",
+      "gap": "11/40",
+      "minimum_n": 20,
+      "power_at_n": "2446772668600012943205883713037109375/3021887997819425600360736973503070208",
+      "power_at_n_minus_1": "42177384011467376693417465634765625/53962285675346885720727445955411968"
+    },
+    {
+      "p0": "7/20",
+      "p1": "13/20",
+      "gap": "3/10",
+      "minimum_n": 17,
+      "power_at_n": "371092542361073309621/458752000000000000000",
+      "power_at_n_minus_1": "627614061891452595089/802816000000000000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "7/10",
+      "gap": "7/20",
+      "minimum_n": 13,
+      "power_at_n": "2025577030971167519/2413404500000000000",
+      "power_at_n_minus_1": "117226529635357/148517200000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "3/4",
+      "gap": "2/5",
+      "minimum_n": 9,
+      "power_at_n": "1724661304389/2117425995776",
+      "power_at_n_minus_1": "56111303259/75622356992"
+    }
+  ]
+}

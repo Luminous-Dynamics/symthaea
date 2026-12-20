@@ -1,0 +1,43 @@
+name: SDCB noisy pole-swap M0 reference
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research/sdcb_noisy_pole_swap_m0.rs"
+      - "scripts/research/validate_sdcb_noisy_pole_swap_m0.py"
+      - "scripts/research/run_sdcb_noisy_pole_swap_m0_tests.sh"
+      - "docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.json"
+      - "docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.md"
+      - ".github/workflows/sdcb-noisy-pole-swap-m0.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "scripts/research/sdcb_noisy_pole_swap_m0.rs"
+      - "scripts/research/validate_sdcb_noisy_pole_swap_m0.py"
+      - "scripts/research/run_sdcb_noisy_pole_swap_m0_tests.sh"
+      - "docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.json"
+      - "docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.md"
+      - ".github/workflows/sdcb-noisy-pole-swap-m0.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  exact-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify frozen exact fixture independently
+        run: python3 scripts/research/validate_sdcb_noisy_pole_swap_m0.py
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.96.0"
+          components: rustfmt
+      - name: Check formatting
+        run: rustfmt +1.96.0 --edition 2024 --check scripts/research/sdcb_noisy_pole_swap_m0.rs
+      - name: Compile with warnings denied
+        run: rustc +1.96.0 --edition=2024 --deny warnings --test scripts/research/sdcb_noisy_pole_swap_m0.rs -o /tmp/sdcb-noisy-pole-swap-m0
+      - name: Run exact reference tests
+        run: /tmp/sdcb-noisy-pole-swap-m0 --test-threads=1
