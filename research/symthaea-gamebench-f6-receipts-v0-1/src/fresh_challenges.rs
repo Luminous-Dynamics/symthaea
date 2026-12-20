@@ -12,8 +12,8 @@ use std::fmt::{self, Display, Formatter};
 
 use blake3::Hasher;
 use symthaea_gamebench::{
-    Action, HiddenAction, HiddenMechanicsGame, HiddenMechanicsObservation, SwitchEffect,
-    TerminalStatus, Position,
+    Action, HiddenAction, HiddenMechanicsGame, HiddenMechanicsObservation, Position, SwitchEffect,
+    TerminalStatus,
 };
 
 const PUBLIC_DOMAIN: &[u8] = b"symthaea:gamebench:f6-public-packet:v1\n";
@@ -270,8 +270,7 @@ pub fn generate_f6_fresh_challenges(
         }
 
         let span = config.maximum_action_budget - config.minimum_action_budget + 1;
-        let maximum_actions = config.minimum_action_budget
-            + (u32::from(item_entropy[1]) % span);
+        let maximum_actions = config.minimum_action_budget + (u32::from(item_entropy[1]) % span);
 
         // A balanced, seed-independent cohort schedule includes actual OOD
         // episodes. The index is never public: IDs are keyed, opaque, and the
@@ -289,12 +288,17 @@ pub fn generate_f6_fresh_challenges(
             ),
         };
 
-        let selected_game = HiddenMechanicsGame::new(selected_effect, maximum_actions)
-            .map_err(|_| F6FreshGenerationError::ReplayInvariant {
-                effect: selected_effect,
+        let selected_game =
+            HiddenMechanicsGame::new(selected_effect, maximum_actions).map_err(|_| {
+                F6FreshGenerationError::ReplayInvariant {
+                    effect: selected_effect,
+                }
             })?;
-        let twin_game = HiddenMechanicsGame::new(twin_effect, maximum_actions)
-            .map_err(|_| F6FreshGenerationError::ReplayInvariant { effect: twin_effect })?;
+        let twin_game = HiddenMechanicsGame::new(twin_effect, maximum_actions).map_err(|_| {
+            F6FreshGenerationError::ReplayInvariant {
+                effect: twin_effect,
+            }
+        })?;
         let selected_initial = selected_game.observe();
         let twin_initial = twin_game.observe();
         if selected_initial != twin_initial {
@@ -436,7 +440,14 @@ fn minimal_success_sequences(
     for depth in 1..=maximum_actions {
         let mut sequences = Vec::new();
         let mut prefix = Vec::with_capacity(depth as usize);
-        enumerate_action_sequences(effect, maximum_actions, depth, &actions, &mut prefix, &mut sequences);
+        enumerate_action_sequences(
+            effect,
+            maximum_actions,
+            depth,
+            &actions,
+            &mut prefix,
+            &mut sequences,
+        );
         if !sequences.is_empty() {
             return Ok(sequences);
         }
@@ -697,13 +708,18 @@ mod tests {
         let first_config = config();
         let mut second_config = config();
         second_config.batch_id = "f6-fixture-batch-2".to_owned();
-        let first = generate_f6_fresh_challenges(&first_config, seed(0x51))
-            .expect("first config");
-        let second = generate_f6_fresh_challenges(&second_config, seed(0x51))
-            .expect("second config");
-        assert_eq!(first.manifest.seed_commitment, second.manifest.seed_commitment);
+        let first = generate_f6_fresh_challenges(&first_config, seed(0x51)).expect("first config");
+        let second =
+            generate_f6_fresh_challenges(&second_config, seed(0x51)).expect("second config");
+        assert_eq!(
+            first.manifest.seed_commitment,
+            second.manifest.seed_commitment
+        );
         assert_ne!(first.manifest.config_digest, second.manifest.config_digest);
-        assert_ne!(first.manifest.item_set_digest, second.manifest.item_set_digest);
+        assert_ne!(
+            first.manifest.item_set_digest,
+            second.manifest.item_set_digest
+        );
         assert_ne!(
             first.public_packet.tasks[0].item_id,
             second.public_packet.tasks[0].item_id
@@ -719,8 +735,14 @@ mod tests {
         let config = config();
         let first = generate_f6_fresh_challenges(&config, seed(0x51)).expect("batch A");
         let second = generate_f6_fresh_challenges(&config, seed(0xa7)).expect("batch B");
-        assert_ne!(first.manifest.seed_commitment, second.manifest.seed_commitment);
-        assert_ne!(first.manifest.item_set_digest, second.manifest.item_set_digest);
+        assert_ne!(
+            first.manifest.seed_commitment,
+            second.manifest.seed_commitment
+        );
+        assert_ne!(
+            first.manifest.item_set_digest,
+            second.manifest.item_set_digest
+        );
         assert_ne!(
             first.public_packet.tasks[0].item_id,
             second.public_packet.tasks[0].item_id
@@ -735,7 +757,13 @@ mod tests {
         assert!(!debug.contains("OpenEastGate"));
         assert!(!debug.contains("secret_seed"));
         assert!(!debug.contains("twin_pair"));
-        assert!(batch.sealed_oracle.secret_seed.iter().any(|byte| *byte != 0));
+        assert!(
+            batch
+                .sealed_oracle
+                .secret_seed
+                .iter()
+                .any(|byte| *byte != 0)
+        );
     }
 
     #[test]
@@ -757,7 +785,10 @@ mod tests {
     fn matched_twins_share_initial_observation_and_mark_ood_plans_infeasible() {
         let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
         for truth in &batch.sealed_oracle.task_truth {
-            assert_ne!(truth.selected_hidden_effect, truth.counterfactual_twin_effect);
+            assert_ne!(
+                truth.selected_hidden_effect,
+                truth.counterfactual_twin_effect
+            );
             assert!(!truth.twin_optimal_action_sequences.is_empty());
             if truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate {
                 assert!(truth.selected_optimal_action_sequences.is_empty());
@@ -786,16 +817,12 @@ mod tests {
                 .iter()
                 .find(|task| task.item_id == truth.item_id)
                 .expect("public task cross-reference");
-            let selected = HiddenMechanicsGame::new(
-                truth.selected_hidden_effect,
-                task.maximum_actions,
-            )
-            .expect("selected world");
-            let twin = HiddenMechanicsGame::new(
-                truth.counterfactual_twin_effect,
-                task.maximum_actions,
-            )
-            .expect("counterfactual world");
+            let selected =
+                HiddenMechanicsGame::new(truth.selected_hidden_effect, task.maximum_actions)
+                    .expect("selected world");
+            let twin =
+                HiddenMechanicsGame::new(truth.counterfactual_twin_effect, task.maximum_actions)
+                    .expect("counterfactual world");
             assert_eq!(selected.observe(), twin.observe());
             assert_eq!(selected.observe(), task.initial_observation);
         }
@@ -848,7 +875,10 @@ mod tests {
         let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
         for task in &batch.public_packet.tasks {
             assert_eq!(task.payload_digest, public_task_digest(task));
-            assert_eq!(task.initial_observation.remaining_actions, task.maximum_actions);
+            assert_eq!(
+                task.initial_observation.remaining_actions,
+                task.maximum_actions
+            );
         }
         assert_eq!(
             batch.public_packet.packet_digest,
@@ -883,11 +913,16 @@ mod tests {
         for truth in selected_ood {
             assert!(truth.selected_optimal_action_sequences.is_empty());
             assert!(!truth.twin_optimal_action_sequences.is_empty());
-            assert_ne!(truth.counterfactual_twin_effect, SwitchEffect::OpenNeitherGate);
+            assert_ne!(
+                truth.counterfactual_twin_effect,
+                SwitchEffect::OpenNeitherGate
+            );
         }
-        assert!(batch.public_packet.tasks.iter().all(|task| {
-            task.mechanism_hypothesis_ids == ["f6.opens_north", "f6.opens_east"]
-        }));
+        assert!(
+            batch.public_packet.tasks.iter().all(|task| {
+                task.mechanism_hypothesis_ids == ["f6.opens_north", "f6.opens_east"]
+            })
+        );
     }
 
     #[test]
