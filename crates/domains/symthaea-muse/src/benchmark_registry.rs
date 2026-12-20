@@ -299,10 +299,16 @@ pub fn validate_profile_v1(profile: &BenchmarkProfileV1) -> Result<(), RegistryE
         (profile.profile_id.as_str(), "profile_id"),
         (profile.source.title.as_str(), "source.title"),
         (profile.dataset.dataset_id.as_str(), "dataset.dataset_id"),
-        (profile.dataset.dataset_version.as_str(), "dataset.dataset_version"),
+        (
+            profile.dataset.dataset_version.as_str(),
+            "dataset.dataset_version",
+        ),
         (profile.dataset.split_id.as_str(), "dataset.split_id"),
         (profile.scorer.scorer_id.as_str(), "scorer.scorer_id"),
-        (profile.scorer.scorer_version.as_str(), "scorer.scorer_version"),
+        (
+            profile.scorer.scorer_version.as_str(),
+            "scorer.scorer_version",
+        ),
     ] {
         nonempty(value, field)?;
     }
@@ -353,7 +359,13 @@ pub fn validate_profile_v1(profile: &BenchmarkProfileV1) -> Result<(), RegistryE
         if !metric_ids.insert(metric.metric_id.as_str()) {
             return Err(RegistryErrorV1::DuplicateMetric(metric.metric_id.clone()));
         }
-        if metric.official_native_metric && metric.native_metric_name.as_deref().unwrap_or("").is_empty() {
+        if metric.official_native_metric
+            && metric
+                .native_metric_name
+                .as_deref()
+                .unwrap_or("")
+                .is_empty()
+        {
             return Err(RegistryErrorV1::MissingNativeMetricName(
                 metric.metric_id.clone(),
             ));
@@ -426,7 +438,10 @@ pub fn validate_run_v1(
         (run.prompt_policy_sha256.as_str(), "prompt_policy_sha256"),
         (run.retry_policy_sha256.as_str(), "retry_policy_sha256"),
         (run.model.adapter_sha256.as_str(), "model.adapter_sha256"),
-        (run.model.configuration_sha256.as_str(), "model.configuration_sha256"),
+        (
+            run.model.configuration_sha256.as_str(),
+            "model.configuration_sha256",
+        ),
     ] {
         check_digest(value, field)?;
     }
