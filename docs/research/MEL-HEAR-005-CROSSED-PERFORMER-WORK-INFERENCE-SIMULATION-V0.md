@@ -183,3 +183,21 @@ The classifier recommends a candidate profile but always sets population-interva
 Twelve standard-library tests cover work-disjoint, nested, crossed performer, crossed session, ensemble membership, missing session, duplicate record ID, row-order invariance, and the digest-versus-authentication boundary.
 
 This is a research intake tool, not a production identity or consent verifier.
+
+
+## Boundary with independent annotator sampling
+
+The sampling-panel v1 schema in this PR classifies performance-side source-work, performer, session and ensemble locators. It **does not model annotator identity or annotation-panel sampling** and must not be used to imply that annotation dependence has been resolved.
+
+The adjacent temporal annotation modules already provide reusable concepts:
+- temporal_consensus.rs preserves each independent annotator record and scores one prediction against each reference through the canonical scorer; it does not synthesize consensus.
+- temporal_reliability.rs reports nominal disposition Krippendorff alpha and pairwise interval agreement separately; it does not compute source-work population intervals or unitizing alpha.
+
+For property-relative identity, #14030 owns the task-specific annotation receipt, query/arm randomization, independent rater records, ambiguity/disagreement and set-valued relation adapter. It should compose the existing independent-annotation pattern while adding its own source-work/performer/task provenance, not duplicate the generic temporal scorer.
+
+A confirmatory panel may contain at least three distinct dependence dimensions:
+1. source work / composition;
+2. performer / ensemble / recording session;
+3. annotator / panel / recruitment cohort.
+
+A large number of ratings is not a large number of independent works or independent musicians. The next confirmatory design should either recruit disjoint work/performer/annotator cohorts for the corresponding generalization claim, or qualify a pre-registered multiway work × performer × annotator model against known-answer simulations. Until that design exists, report per-annotator results and reliability descriptively, retain disagreement, and do not turn annotation count into population sample size.
